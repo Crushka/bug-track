@@ -12,6 +12,8 @@ public class Attachment
 
     public long SizeBytes { get; set; }
 
+    public byte[]? Content { get; set; }
+
     public Guid? MessageId { get; set; }
 
     public Message? Message { get; set; }

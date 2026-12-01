@@ -1,50 +1,115 @@
 const chatForm = document.querySelector("#chat-input");
 const messageInput = document.querySelector("#message");
+const sendButton = document.querySelector("#send-btn");
+const chatError = document.querySelector("#chat-send-error");
 const messages = document.querySelector("#messages");
 const messageTemplate = document.querySelector("#chat-message-template");
-const currentUserName = document.querySelector("#user-info > p");
+const dashboardStatus = document.querySelector("#dashboard-status");
+
 const attachButton = document.querySelector("#attach-btn");
 const fileInput = document.querySelector("#chat-files");
+const clearFilesButton = document.querySelector("#clear-chat-files");
 const attachmentPreview = document.querySelector("#chat-attachments");
 const attachmentNames = document.querySelector("#chat-file-names");
 const attachmentError = document.querySelector("#chat-file-error");
-const clearFilesButton = document.querySelector("#clear-chat-files");
-const sendButton = document.querySelector("#send-btn");
-const sendError = document.querySelector("#chat-send-error");
-const chatId = new URLSearchParams(window.location.search).get("chatId")?.trim();
 
-if (chatId) {
-    for (const link of document.querySelectorAll(".tickets-more-slot .ticket-more")) {
-        const url = new URL(link.href);
-        url.searchParams.set("chatId", chatId);
-        link.href = url.href;
-    }
-}
+const maxFiles = 4;
+const maxFileSize = 5 * 1024 * 1024;
 
 let selectedFiles = [];
+let chatRefresh;
+let renderedMessageIds = "";
+
+sendButton.disabled = true;
+messageInput.disabled = true;
+attachButton.disabled = true;
+
+async function request(url, options) {
+    const response = await fetch(url, { cache: "no-store", ...options });
+
+    if (response.status === 401 || response.status === 403) {
+        window.location.replace("/workspace");
+        return null;
+    }
+
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.message ?? `Ошибка сервера (${response.status}).`);
+    }
+
+    return response;
+}
+
+function renderTickets(selector, tickets, owner, emptyText) {
+    const box = document.querySelector(selector);
+    const moreLink = box.querySelector(".tickets-more-slot");
+
+    if (!tickets.length) {
+        const empty = document.createElement("p");
+        empty.textContent = emptyText;
+        box.replaceChildren(empty, moreLink);
+        return;
+    }
+
+    const cards = tickets.slice(0, 3).map(({ name, description }) => {
+        const card = document.createElement("article");
+        card.className = "ticket";
+
+        const heading = document.createElement("div");
+        const title = document.createElement("p");
+        title.className = "ticket-name";
+        title.textContent = name;
+
+        const label = document.createElement("p");
+        label.className = "ticket-owner";
+        label.textContent = owner;
+        heading.append(title, label);
+
+        const descriptionSpace = document.createElement("div");
+        descriptionSpace.className = "ticket-desc-space";
+
+        const summary = document.createElement("p");
+        summary.className = "ticket-desc";
+        summary.textContent = description;
+        descriptionSpace.append(summary);
+
+        card.append(heading, descriptionSpace);
+        return card;
+    });
+
+    box.replaceChildren(...cards, moreLink);
+}
 
 function renderSelectedFiles() {
-    const names = selectedFiles.map((file) => file.name).join(", ");
+    const names = selectedFiles.map(file => file.name).join(", ");
     attachmentPreview.hidden = selectedFiles.length === 0;
     attachmentNames.textContent = names;
     attachmentNames.title = names;
 }
 
-function isSupportedAttachment(file) {
-    return file.type.startsWith("image/")
-        || file.type === "text/plain"
-        || (!file.type && /\.txt$/i.test(file.name));
+function isAllowedFile(file) {
+    return file.size > 0
+        && file.size <= maxFileSize
+        && (file.type.startsWith("image/")
+            || file.type === "text/plain"
+            || (!file.type && /\.txt$/i.test(file.name)));
 }
 
 attachButton.addEventListener("click", () => fileInput.click());
 
 fileInput.addEventListener("change", () => {
     const files = Array.from(fileInput.files);
-    selectedFiles = files.filter(isSupportedAttachment);
-    attachmentError.textContent = selectedFiles.length === files.length
-        ? ""
-        : "Можно прикреплять только изображения и обычные текстовые файлы.";
     fileInput.value = "";
+    if (!files.length) return;
+
+    if (files.length > maxFiles || files.some(file => !isAllowedFile(file))) {
+        attachmentError.textContent =
+            "Выберите до 4 изображений или TXT-файлов размером до 5 МБ каждый.";
+        return;
+    }
+
+    selectedFiles = files;
+    attachmentError.textContent = "";
     renderSelectedFiles();
 });
 
@@ -55,163 +120,55 @@ clearFilesButton.addEventListener("click", () => {
     attachButton.focus();
 });
 
-function resizeMessageInput() {
-    const isAtBottom = messages.scrollHeight - messages.clientHeight - messages.scrollTop <= 1;
-    messageInput.style.height = "";
-    messageInput.style.height = `${messageInput.scrollHeight}px`;
+function renderMessage({ authorName, text, isMine, attachments = [] }) {
+    const row = messageTemplate.content.firstElementChild.cloneNode(true);
+    row.classList.toggle("chat-message-row--incoming", !isMine);
+    row.querySelector(".chat-message").classList.toggle("chat-message--outgoing", isMine);
+    row.querySelector(".chat-message-author").textContent = authorName;
 
-    if (isAtBottom) {
-        messages.scrollTop = messages.scrollHeight;
-    }
-}
+    const content = row.querySelector(".chat-message-text");
+    content.textContent = text;
+    content.hidden = !text;
 
-messageInput.addEventListener("input", resizeMessageInput);
+    const files = row.querySelector(".chat-message-files");
 
-messageInput.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
-        event.preventDefault();
-        chatForm.requestSubmit();
-    }
-});
-
-async function sendMessage(chatId, message, files = []) {
-    const options = { method: "POST" };
-
-    if (files.length > 0) {
-        const formData = new FormData();
-        formData.append("message", message);
-
-        for (const file of files) {
-            formData.append("files", file);
-        }
-
-        options.body = formData;
-    } else {
-        options.headers = { "Content-Type": "application/json" };
-        options.body = JSON.stringify({ message });
-    }
-
-    const response = await fetch(`/api/chats/${encodeURIComponent(chatId)}/messages`, options)
-        .catch(() => {
-            throw new Error("Не удалось связаться с сервером.");
-        });
-
-    if (!response.ok) {
-        throw new Error(`Не удалось отправить сообщение (${response.status}).`);
-    }
-
-    const savedMessage = await response.json().catch(() => null);
-    if (!savedMessage?.id || typeof savedMessage.message !== "string" || !Array.isArray(savedMessage.attachments)) {
-        throw new Error("Сервер вернул некорректный ответ на отправку сообщения.");
-    }
-
-    return savedMessage;
-}
-
-async function markMessageRead(chatId, messageId) {
-    const url = `/api/chats/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}/read`;
-    const response = await fetch(url, { method: "POST" });
-
-    if (!response.ok) {
-        throw new Error(`Не удалось отметить сообщение прочитанным (${response.status}).`);
-    }
-}
-
-function watchIncomingMessageReads(chatId) {
-    const incomingSelector = ".chat-message-row--incoming[data-message-id]";
-    const pendingReads = new Set();
-    const confirmedReads = new Set();
-
-    const observer = new IntersectionObserver((entries) => {
-        if (document.hidden) return;
-
-        for (const entry of entries) {
-            if (entry.isIntersecting && messages.contains(entry.target)) {
-                void markVisibleMessageRead(entry.target);
-            }
-        }
-    });
-
-    async function markVisibleMessageRead(row) {
-        const messageId = row.dataset.messageId;
-        if (!messageId || pendingReads.has(messageId) || confirmedReads.has(messageId)) return;
-
-        pendingReads.add(messageId);
-        try {
-            await markMessageRead(chatId, messageId);
-            confirmedReads.add(messageId);
-            observer.unobserve(row);
-        } catch (error) {
-            console.warn(error);
-        } finally {
-            pendingReads.delete(messageId);
-        }
-    }
-
-    function observeUnreadRows() {
-        observer.disconnect();
-        if (document.hidden) return;
-
-        for (const row of messages.querySelectorAll(incomingSelector)) {
-            const { messageId, readAt } = row.dataset;
-            if (messageId && !readAt && !confirmedReads.has(messageId)) {
-                observer.observe(row);
-            }
-        }
-    }
-
-    new MutationObserver(observeUnreadRows).observe(messages, { childList: true });
-    document.addEventListener("visibilitychange", observeUnreadRows);
-    observeUnreadRows();
-}
-
-if (chatId) {
-    watchIncomingMessageReads(chatId);
-}
-
-function getAttachmentUrl(downloadUrl) {
-    if (typeof downloadUrl !== "string" || !downloadUrl.trim()) return null;
-
-    try {
-        const url = new URL(downloadUrl, document.baseURI);
-        return ["http:", "https:", "blob:"].includes(url.protocol) ? url.href : null;
-    } catch {
-        return null;
-    }
-}
-
-function appendMessage({ message: messageText, userLogin, attachments }) {
-    const message = messageTemplate.content.firstElementChild.cloneNode(true);
-    message.querySelector(".chat-message-author").textContent = userLogin || "Вы";
-    const textContent = message.querySelector(".chat-message-text");
-    textContent.textContent = messageText;
-    textContent.hidden = !messageText;
-
-    const fileList = message.querySelector(".chat-message-files");
     for (const attachment of attachments) {
         const item = document.createElement("li");
-        const fileName = attachment?.fileName || "Вложение";
-        const downloadUrl = getAttachmentUrl(attachment?.downloadUrl);
+        const link = document.createElement("a");
+        link.href = `/api/developer/chat/attachments/${encodeURIComponent(attachment.id)}`;
+        link.textContent = attachment.fileName;
 
-        if (downloadUrl) {
-            const link = document.createElement("a");
-            link.href = downloadUrl;
-            link.download = fileName;
-            link.textContent = fileName;
-            item.append(link);
-        } else {
-            item.textContent = fileName;
-        }
-
-        fileList.append(item);
-    }
-    fileList.hidden = attachments.length === 0;
-
-    if (chatId) {
-        message.querySelector(".chat-read-status").remove();
+        item.append(link);
+        files.append(item);
     }
 
-    messages.append(message);
+    files.hidden = attachments.length === 0;
+    return row;
+}
+
+function refreshChat() {
+    if (chatRefresh) return chatRefresh;
+
+    chatRefresh = (async () => {
+        const response = await request("/api/developer/chat");
+        if (!response) return;
+
+        const history = await response.json();
+        const ids = history.map(message => message.id).join(",");
+        if (ids === renderedMessageIds) return;
+
+        const atBottom =
+            messages.scrollHeight - messages.clientHeight - messages.scrollTop < 24;
+
+        messages.replaceChildren(...history.map(renderMessage));
+        renderedMessageIds = ids;
+
+        if (atBottom) messages.scrollTop = messages.scrollHeight;
+    })().finally(() => {
+        chatRefresh = null;
+    });
+
+    return chatRefresh;
 }
 
 function setSending(isSending) {
@@ -221,42 +178,108 @@ function setSending(isSending) {
     messageInput.readOnly = isSending;
 }
 
-chatForm.addEventListener("submit", async (event) => {
+chatForm.addEventListener("submit", async event => {
     event.preventDefault();
-    if (sendButton.disabled) return;
 
-    const messageText = messageInput.value.trim();
-    if (!messageText && selectedFiles.length === 0) {
-        messageInput.focus();
-        return;
+    const text = messageInput.value.trim();
+    if (sendButton.disabled || (!text && selectedFiles.length === 0)) return;
+
+    const body = new FormData();
+    body.append("text", text);
+
+    for (const file of selectedFiles) {
+        body.append("files", file);
     }
 
-    sendError.textContent = "";
     setSending(true);
+    chatError.textContent = "";
 
     try {
-        const savedMessage = chatId
-            ? await sendMessage(chatId, messageText, selectedFiles)
-            : {
-                message: messageText,
-                userLogin: currentUserName?.textContent.trim(),
-                attachments: selectedFiles.map((file) => ({
-                    fileName: file.name,
-                    downloadUrl: URL.createObjectURL(file),
-                })),
-            };
+        const response = await request("/api/developer/chat", {
+            method: "POST",
+            body
+        });
+        if (!response) return;
 
-        appendMessage(savedMessage);
         messageInput.value = "";
         selectedFiles = [];
         attachmentError.textContent = "";
         renderSelectedFiles();
-        resizeMessageInput();
-        messages.scrollTop = messages.scrollHeight;
+
+        await chatRefresh?.catch(() => {});
+
+        try {
+            await refreshChat();
+            messages.scrollTop = messages.scrollHeight;
+        } catch {
+            chatError.textContent = "Сообщение отправлено. Ошибка при обновлении истории чата.";
+        }
     } catch (error) {
-        sendError.textContent = error.message;
+        chatError.textContent = error.message;
     } finally {
         setSending(false);
         messageInput.focus();
     }
+});
+
+messageInput.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        chatForm.requestSubmit();
+    }
+});
+
+async function loadDashboard() {
+    const response = await request("/api/developer/dashboard");
+    if (!response) return;
+
+    const data = await response.json();
+    const isCaptain = data.role === "Captain";
+    const role = isCaptain ? "Капитан команды" : "Разработчик";
+
+    document.querySelector("#developer-name").textContent = data.name;
+    document.querySelector("#developer-role").textContent = role;
+    document.querySelector("#developer-greeting").textContent = `Приветствую, ${data.name}!`;
+    document.querySelector("#greeting-role").textContent = role;
+    document.querySelector("#project-name").textContent = data.projectName;
+    document.querySelector("#project-role").textContent = `Роль: ${role.toLowerCase()}`;
+
+    const account = document.querySelector("#account-mount");
+    account.dataset.accountIcon = isCaptain ? "captain-icon" : "developer-icon";
+    setAccountIcon(account);
+
+    document.querySelector("#developer-count").textContent =
+        `Разработчиков в команде: ${data.developerCount}`;
+
+    renderTickets(
+        "#reserved-tickets",
+        data.reservedTickets,
+        "Зарезервировано вами",
+        "У вас пока нет зарезервированных тикетов."
+    );
+
+    renderTickets(
+        "#free-tickets",
+        data.freeTickets,
+        "Не назначен",
+        "Свободных тикетов пока нет."
+    );
+
+    dashboardStatus.hidden = true;
+    messageInput.disabled = false;
+    sendButton.disabled = false;
+    attachButton.disabled = false;
+
+    const updateChat = () => refreshChat().catch(error => {
+        chatError.textContent = error.message;
+    });
+
+    void updateChat();
+    setInterval(() => {
+        if (!document.hidden) void updateChat();
+    }, 5000);
+}
+
+loadDashboard().catch(error => {
+    dashboardStatus.textContent = `Не удалось загрузить проект. ${error.message}`;
 });

@@ -33,7 +33,7 @@ loginForm.addEventListener("submit", async (event) => {
             throw new Error(`HTTP ${response.status}`);
         }
 
-        window.location.assign("/main-page-w-team/index.html");
+        window.location.assign("/workspace");
     } catch {
         loginError.textContent = "Не удалось выполнить вход. Попробуйте ещё раз.";
     } finally {

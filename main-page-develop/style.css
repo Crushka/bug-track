@@ -106,6 +106,30 @@ main {
     color: var(--color-muted);
 }
 
+.ticket > :first-child {
+    flex-shrink: 0;
+    min-width: 0;
+}
+
+.ticket-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ticket-desc-space {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.ticket-desc {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
 
 #border-line {
     height: 773px;
@@ -234,8 +258,13 @@ main {
     list-style: none;
 }
 
-.chat-message-text:not([hidden]) + .chat-message-files {
-    margin-top: 4px;
+.chat-message-files:not([hidden]) {
+    display: grid;
+    gap: 4px;
+}
+
+.chat-message-files:not([hidden]) + .chat-message-text:not([hidden]) {
+    margin-top: 6px;
 }
 
 .chat-message-files a {

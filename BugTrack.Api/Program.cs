@@ -18,6 +18,8 @@ builder.Services.AddControllers();
 builder.Services.AddScoped<ILoginService, LoginService>();
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<IUserProfileService, UserProfileService>();
+builder.Services.AddScoped<DeveloperDashboardService>();
+builder.Services.AddScoped<TeamChatService>();
 
 builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -36,6 +38,11 @@ builder.Services
 
             return Task.CompletedTask;
         };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        };
     });
 builder.Services.AddAuthorization();
 
@@ -48,16 +55,23 @@ using (var scope = app.Services.CreateScope())
 
     var testPassword = app.Configuration["LocalTestUserPassword"];
 
-    if (app.Environment.IsDevelopment()
-        && !string.IsNullOrEmpty(testPassword)
-        && !context.Users.Any(user => user.Login == "test-qa"))
+    if (app.Environment.IsDevelopment() && !string.IsNullOrEmpty(testPassword))
     {
-        var user = new QA { Login = "test-qa", Name = "ТестовыйQA", PasswordHash = "" };
         var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>();
 
-        user.PasswordHash = passwordHasher.HashPassword(user, testPassword);
-        context.Users.Add(user);
-        context.SaveChanges();
+        if (!context.Users.Any(user => user.Login == "test-qa"))
+        {
+            var qa = new QA { Login = "test-qa", Name = "ТестовыйQA", PasswordHash = "" };
+            qa.PasswordHash = passwordHasher.HashPassword(qa, testPassword);
+
+            context.Users.Add(qa);
+            context.SaveChanges();
+        }
+
+        if (app.Configuration.GetValue<bool>("SeedDeveloperTeam"))
+        {
+            DevelopmentDataSeeder.SeedDeveloperTeam(context, passwordHasher, testPassword);
+        }
     }
 }
 
