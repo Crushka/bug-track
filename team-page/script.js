@@ -82,16 +82,54 @@ if (memberTemplate) {
 
 const ticketList = document.querySelector("#member-tickets");
 
+async function renderDeveloperTickets(ticketList, isFree) {
+    const backLink = document.querySelector("#tickets-back");
+    backLink.href = "/main-page-develop/index.html";
+    backLink.querySelector("span").textContent = "Назад на главную";
+
+    const title = isFree ? "Свободные багтикеты" : "Зарезервированные вами тикеты";
+    document.title = `${title} — BugTrack`;
+    document.querySelector("#member-tickets-title").textContent = title;
+    ticketList.setAttribute("aria-label", title);
+
+    const status = document.querySelector("#member-tickets-empty");
+    status.textContent = "Загрузка тикетов…";
+    status.hidden = false;
+
+    try {
+        const response = await fetch("/api/developer/dashboard", { cache: "no-store" });
+
+        if (response.status === 401 || response.status === 403) {
+            window.location.replace("/workspace");
+            return;
+        }
+
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+        const dashboard = await response.json();
+        const tickets = isFree ? dashboard.freeTickets : dashboard.reservedTickets;
+
+        appendTickets(
+            ticketList,
+            tickets.map(ticket => [ticket.name, ticket.description]),
+            isFree ? "Не назначен" : "Зарезервировано вами"
+        );
+
+        status.textContent = isFree
+            ? "Свободных тикетов пока нет."
+            : "У вас пока нет зарезервированных тикетов.";
+        status.hidden = tickets.length > 0;
+    } catch {
+        status.textContent = "Не удалось загрузить тикеты.";
+    }
+}
+
 function renderTicketPage(ticketList) {
     const params = new URLSearchParams(window.location.search);
 
     if (params.get("from") === "developer") {
-        const backLink = document.querySelector("#tickets-back");
-        const url = new URL("../main-page-develop/index.html", window.location.href);
-        const chatId = params.get("chatId");
-        if (chatId) url.searchParams.set("chatId", chatId);
-        backLink.href = url.href;
-        backLink.querySelector("span").textContent = "Назад на главную";
+        void renderDeveloperTickets(ticketList, params.get("scope") === "free");
+        return;
     }
 
     if (params.get("scope") === "free") {
