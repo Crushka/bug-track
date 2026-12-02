@@ -56,8 +56,58 @@ const initInviteCode = () => {
     });
 };
 
-if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initInviteCode);
-} else {
-    initInviteCode();
-}
+initInviteCode();
+
+const createProjectForm = document.querySelector("#create-box");
+const createProjectButton = document.querySelector("#continue");
+const createProjectStatus = document.querySelector("#create-project-status");
+
+createProjectForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (createProjectButton.disabled) return;
+
+    const fields = new FormData(createProjectForm);
+    const name = fields.get("name").trim();
+    const description = fields.get("description").trim();
+    const inviteCode = document.querySelector("#code-value").textContent.trim();
+
+    if (name.length < 3 || name.length > 30 || !description) {
+        createProjectStatus.textContent = "Введите название от 3 до 30 символов и описание проекта.";
+        return;
+    }
+
+    let repositoryUrl;
+    try {
+        const url = new URL(fields.get("repositoryUrl").trim());
+        if (url.protocol !== "https:" && url.protocol !== "http:") {
+            throw new Error("Unsupported project URL protocol");
+        }
+        repositoryUrl = url.href;
+    } catch {
+        createProjectStatus.textContent = "Введите ссылку на проект, которая начинается с https:// или http://.";
+        return;
+    }
+
+    createProjectButton.disabled = true;
+    createProjectStatus.textContent = "Создаём проект…";
+
+    try {
+        const response = await fetch(createProjectForm.action, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name, description, repositoryUrl, inviteCode }),
+        });
+
+        if (!response.ok) {
+            createProjectStatus.textContent = `Не удалось создать проект (HTTP ${response.status}).`;
+            createProjectButton.disabled = false;
+            return;
+        }
+    } catch {
+        createProjectStatus.textContent = "Не удалось связаться с сервером. Попробуйте ещё раз.";
+        createProjectButton.disabled = false;
+        return;
+    }
+
+    window.location.assign("../main-page-develop/index.html");
+});

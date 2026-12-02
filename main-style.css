@@ -180,11 +180,29 @@ body.app-page {
 }
 
 .notification-toggle {
+    position: relative;
     align-items: center;
     justify-content: center;
     padding: 0;
     border: 0;
     background: transparent;
+}
+
+#unread-count:not([hidden]) {
+    position: absolute;
+    top: -4px;
+    left: -1px;
+    display: grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding-inline: 3px;
+    border: 2px solid var(--color-primary);
+    border-radius: 999px;
+    background-color: var(--color-white);
+    color: var(--color-primary);
+    font: 400 14px/16px 'Balsamiq Sans', sans-serif;
+    pointer-events: none;
 }
 
 .button {
@@ -221,10 +239,13 @@ body.app-page {
     gap: 3px;
 }
 
-.not-line {
-    width: 383px;
-    flex: 0 0 auto;
-    border: 1px solid var(--color-border);
+.notification + .notification {
+    padding-top: 6px;
+    border-top: 2px solid var(--color-border);
+}
+
+.notification-icon {
+    flex: 0 0 40px;
 }
 
 .not-info {
@@ -235,15 +256,25 @@ body.app-page {
     gap: 3px;
 }
 
-.not-info p {
+.notification-description {
     margin-top: 3px;
+    color: var(--color-text);
+    overflow-wrap: anywhere;
 }
 
-.not-info div {
+.notification[data-unread] .notification-description {
+    font-weight: 700;
+}
+
+.notification-details {
     display: flex;
-    justify-content: space-between;
+    gap: 8px;
     width: 100%;
     color: var(--color-muted);
+}
+
+.notification-details time {
+    margin-left: auto;
 }
 
 a {
@@ -251,19 +282,19 @@ a {
     color: var(--color-muted);
 }
 
-#reject > :first-child {
+.notification[data-type="rejected"] .notification-description {
     color: var(--color-error);
 }
 
-#new-msg > :first-child {
-    color: var(--color-neutral);
+.notification[data-type="team"] .notification-description {
+    color: var(--color-primary);
 }
 
-#accepted > :first-child {
+.notification[data-type="accepted"] .notification-description {
     color: var(--color-success);
 }
 
-#request > :first-child {
+.notification[data-type="newDeadline"] .notification-description {
     color: var(--color-warning);
 }
 
