@@ -72,5 +72,95 @@ const loadSharedComponent = (mountSelector, fileName, toggleSelector, panelSelec
         .catch((error) => console.error(error));
 };
 
+let notificationsLoading = false;
+
+const notificationDateFormat = new Intl.DateTimeFormat("ru-RU", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+});
+
+function renderNotification({ type, description, title, createdAt, readAt, url }, template, icons) {
+    const row = template.content.firstElementChild.cloneNode(true);
+    row.dataset.type = type ?? "";
+    row.toggleAttribute("data-unread", readAt === null);
+    row.querySelector(".notification-description").textContent = description ?? title ?? "";
+
+    const icon = icons.content.getElementById(`notification-icon-${type}`);
+    if (icon) {
+        const svg = icon.cloneNode(true);
+        svg.removeAttribute("id");
+        row.querySelector(".notification-icon").append(svg);
+    }
+
+    const time = row.querySelector("time");
+    if (typeof createdAt === "string") {
+        const date = new Date(createdAt);
+        if (!Number.isNaN(date.getTime())) {
+            time.dateTime = date.toISOString();
+            time.textContent = notificationDateFormat.format(date).replace(", ", " ");
+            time.hidden = false;
+        }
+    }
+
+    const link = row.querySelector("a");
+    if (typeof url === "string" && url.trim()) {
+        try {
+            const detailsUrl = new URL(url, document.baseURI);
+            if (["http:", "https:"].includes(detailsUrl.protocol)) {
+                link.href = detailsUrl.href;
+                link.hidden = false;
+            }
+        } catch {
+            link.hidden = true;
+        }
+    }
+
+    return row;
+}
+
+async function refreshNotifications() {
+    const panel = document.querySelector("#notification-box");
+    const badge = document.querySelector("#unread-count");
+    const template = document.querySelector("#notification-card-template");
+    const icons = document.querySelector("#notification-icons");
+
+    if (!panel || !template || !icons || notificationsLoading) return;
+    notificationsLoading = true;
+
+    try {
+        const response = await fetch("/api/notifications", { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+        const { items, unreadCount } = await response.json();
+        const rows = items.map(item => renderNotification(item, template, icons));
+        panel.replaceChildren(...(rows.length ? rows : ["Уведомлений пока нет"]));
+
+        if (badge) {
+            badge.textContent = String(unreadCount);
+            badge.hidden = !Number.isInteger(unreadCount) || unreadCount <= 0;
+        }
+    } catch (error) {
+        const status = panel.querySelector(".notification-loading");
+        if (status) status.textContent = "Не удалось загрузить уведомления";
+        console.warn("Не удалось обновить уведомления", error);
+    } finally {
+        notificationsLoading = false;
+    }
+}
+
+function startNotifications(mount) {
+    refreshNotifications();
+
+    mount.querySelector("#notification-btn").addEventListener("click", refreshNotifications);
+
+    setInterval(() => {
+        if (!document.hidden) refreshNotifications();
+    }, 5_000);
+}
+
+
+
 loadSharedComponent("#account-mount", "account.html", "#user-icon", "#account-manage", setAccountIcon);
-loadSharedComponent("#notifications-mount", "notifications.html", "#notification-btn", "#notification-box");
+loadSharedComponent("#notifications-mount", "notifications.html", "#notification-btn", "#notification-box", startNotifications);

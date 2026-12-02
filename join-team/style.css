@@ -76,3 +76,15 @@ input::placeholder {
     line-height: 24px;
     color: var(--color-white);
 }
+
+#continue:disabled {
+    cursor: wait;
+    opacity: 0.65;
+}
+
+#join-project-status:not(:empty) {
+    margin-top: 12px;
+    max-width: 328px;
+    color: var(--color-text);
+    text-align: center;
+}

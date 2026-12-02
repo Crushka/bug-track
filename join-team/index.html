@@ -36,7 +36,7 @@
 
         <div id="invite-code">
             <p>Введите код приглашения</p>
-            <form action="/invite" method="post" id="code-form">
+            <form action="/api/projects/join" method="post" id="code-form">
                 <label for="code">Получите его у своего капитана</label>
                 <input type="text" name="code" id="code" placeholder="Введите код приглашения" required>
                 <button class="button" id="continue" type="submit">
@@ -46,6 +46,7 @@
                     </svg>
                     <p>Продолжить</p>
                 </button>
+                <div id="join-project-status" role="status"></div>
             </form>
         </div>
     </main>
