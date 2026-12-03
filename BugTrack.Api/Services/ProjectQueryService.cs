@@ -18,6 +18,16 @@ public enum ProjectDetailsStatus
     Forbidden
 }
 
+public enum DeadlineProposalsStatus
+{
+    Found,
+    NotFound,
+    Forbidden
+}
+
+public sealed record DeadlineProposalsResult(
+    DeadlineProposalsStatus Status, DeadlineProposalsResponse? Response = null);
+
 public sealed record ProjectDetailsResult(
     ProjectDetailsStatus Status, ProjectDetailsResponse? Project = null);
 
@@ -53,50 +63,84 @@ public sealed class ProjectQueryService(ApplicationDbContext db)
 
     public async Task<ProjectDetailsResult> GetDetailsAsync(
     Guid projectId, Guid qaId, CancellationToken ct)
-{
-    if (!await IsQaAsync(qaId, ct))
-        return new(ProjectDetailsStatus.Forbidden);
+    {
+        if (!await IsQaAsync(qaId, ct))
+            return new(ProjectDetailsStatus.Forbidden);
 
-    var query = db.Projects
-        .AsSplitQuery()
-        .Where(p => p.Id == projectId)
-        .Select(p => new ProjectDetailsResponse(
-            p.Name,
-            p.Description,
-            p.TesterId == qaId,
-            p.TesterId == null,
-            p.GitLink,
-            p.Team == null ? null : p.Team.Leader.Name,
-            p.Team!.Members
-                .Where(member => member.TeamId.HasValue && member.Id != p.Team.LeaderId)
-                .OrderBy(member => member.Name)
-                .ThenBy(member => member.Id)
-                .Select(member => new ProjectMemberResponse(member.Name))
-                .ToList(),
-            p.Tickets
-                .OrderBy(ticket => ticket.Deadline)
-                .ThenBy(ticket => ticket.Id)
-                .Select(ticket => new ProjectTicketPreview(
-                    ticket.Name,
-                    ticket.Description,
-                    ticket.Status != TicketStatus.Closed
-                        && ticket.Reservation != null
-                        && ticket.Reservation.EndedAt == null
-                        ? ticket.Reservation.Assignee.Name
-                        : null,
-                    ticket.Status == TicketStatus.LeadReview
-                        ? "На проверке у капитана"
-                        : ticket.Status == TicketStatus.QAReview
-                            ? "На проверке у тестировщика"
-                            : null))
-                .ToList()));
+        var query = db.Projects
+            .AsSplitQuery()
+            .Where(p => p.Id == projectId)
+            .Select(p => new ProjectDetailsResponse(
+                p.Name,
+                p.Description,
+                p.TesterId == qaId,
+                p.TesterId == null,
+                p.GitLink,
+                p.Team == null ? null : p.Team.Leader.Name,
+                p.Team!.Members
+                    .Where(member => member.TeamId.HasValue && member.Id != p.Team.LeaderId)
+                    .OrderBy(member => member.Name)
+                    .ThenBy(member => member.Id)
+                    .Select(member => new ProjectMemberResponse(member.Name))
+                    .ToList(),
+                p.Tickets
+                    .OrderBy(ticket => ticket.Deadline)
+                    .ThenBy(ticket => ticket.Id)
+                    .Select(ticket => new ProjectTicketPreview(
+                        ticket.Name,
+                        ticket.Description,
+                        ticket.Status != TicketStatus.Closed
+                            && ticket.Reservation != null
+                            && ticket.Reservation.EndedAt == null
+                            ? ticket.Reservation.Assignee.Name
+                            : null,
+                        ticket.Status == TicketStatus.LeadReview
+                            ? "На проверке у капитана"
+                            : ticket.Status == TicketStatus.QAReview
+                                ? "На проверке у тестировщика"
+                                : null))
+                    .ToList()));
 
-    var project = await query.SingleOrDefaultAsync(ct);
+        var project = await query.SingleOrDefaultAsync(ct);
 
-    return project is null
-        ? new(ProjectDetailsStatus.NotFound)
-        : new(ProjectDetailsStatus.Found, project);
-}
+        return project is null
+            ? new(ProjectDetailsStatus.NotFound)
+            : new(ProjectDetailsStatus.Found, project);
+    }
+
+    public async Task<DeadlineProposalsResult> GetDeadlineProposalsAsync(
+        Guid projectId, Guid qaId, CancellationToken ct)
+    {
+        if (!await IsQaAsync(qaId, ct))
+            return new(DeadlineProposalsStatus.Forbidden);
+
+        var query = db.Projects
+            .Where(project => project.Id == projectId)
+            .Select(project => new
+            {
+                project.TesterId,
+                Items = db.DeadlineChangeRequests
+                    .Where(proposal => proposal.Ticket.ProjectId == project.Id
+                        && project.TesterId == qaId)
+                    .OrderByDescending(proposal => proposal.CreatedAt)
+                    .ThenBy(proposal => proposal.Id)
+                    .Select(proposal => new DeadlineProposalItem(
+                        proposal.Ticket.Name,
+                        proposal.PreviousDeadline,
+                        proposal.NewDeadline,
+                        proposal.Reason))
+                    .ToList()
+            });
+
+        var project = await query.SingleOrDefaultAsync(ct);
+        if (project is null)
+            return new(DeadlineProposalsStatus.NotFound);
+
+        if (project.TesterId != qaId)
+            return new(DeadlineProposalsStatus.Forbidden);
+
+        return new(DeadlineProposalsStatus.Found, new DeadlineProposalsResponse(project.Items));
+    }
 
 private Task<bool> IsQaAsync(Guid qaId, CancellationToken ct) =>
     db.QAs.AnyAsync(qa => qa.Id == qaId, ct);

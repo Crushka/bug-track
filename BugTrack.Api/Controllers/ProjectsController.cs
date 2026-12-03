@@ -51,6 +51,23 @@ public sealed class ProjectsController(ProjectQueryService projects, ProjectRese
         };
     }
 
+    [HttpGet("{projectId:guid}/deadline-proposals")]
+    public async Task<IActionResult> GetDeadlineProposals(Guid projectId, CancellationToken ct)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return Unauthorized();
+
+        var result = await projects.GetDeadlineProposalsAsync(projectId, userId, ct);
+
+        return result.Status switch
+        {
+            DeadlineProposalsStatus.Found => Ok(result.Response),
+            DeadlineProposalsStatus.NotFound => NotFound(new { message = "Проект не найден." }),
+            DeadlineProposalsStatus.Forbidden => Forbid(),
+            _ => throw new InvalidOperationException("Неизвестный результат загрузки предложений.")
+        };
+    }
+
     [HttpPut("{projectId:guid}/reservation")]
     public Task<IActionResult> Reserve(Guid projectId, CancellationToken ct) =>
         ChangeReservation(projectId, reserve: true, ct);
