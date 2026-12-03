@@ -160,10 +160,33 @@ function startNotifications(mount) {
     }, 5_000);
 }
 
+let isLoggingOut = false;
 
+document.addEventListener("click", async (event) => {
+    const logoutLink = event.target.closest?.(".account-logout");
+    if(!logoutLink) return;
 
-loadSharedComponent("#account-mount", "account.html", "#user-icon", "#account-manage", setAccountIcon);
-loadSharedComponent("#notifications-mount", "notifications.html", "#notification-btn", "#notification-box");
+    event.preventDefault();
+    if(isLoggingOut) return;
+    isLoggingOut = true;
+
+    try {
+        const response = await fetch("api/auth/logout", {
+            method: "POST",
+            credentials: "same-origin",
+        });
+
+        if(!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+
+        window.location.replace("/autoriztion/autorization.html");
+    } catch(error) {
+        isLoggingOut = false;
+        console.error("Не удалось выйти из аккаунта", error);
+        alert("Не удалось выйти из аккаунта попробуйте еще раз.")
+    }
+});
 
 async function loadUserProfile() {
     const nameElement = document.querySelector("#user-name");
@@ -200,3 +223,5 @@ async function loadUserProfile() {
 }
 
 loadUserProfile();
+loadSharedComponent("#account-mount", "account.html", "#user-icon", "#account-manage", setAccountIcon);
+loadSharedComponent("#notifications-mount", "notifications.html", "#notification-btn", "#notification-box", startNotifications);

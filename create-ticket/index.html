@@ -27,7 +27,7 @@
     </header>
 
     <main class="ticket-layout">
-        <a class="button ticket-back" href="../project-w-r/index.html?reserved=1">
+        <a class="button ticket-back" href="../project-w-r/index.html">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path d="M13.0285 5.25L6.27848 12L13.0285 18.75L11.4375 20.341L3.0965 12L11.4375 3.65901L13.0285 5.25Z" fill="currentColor"/>
                 <path d="M4.5 10.875H20.4375V13.125H4.5V10.875Z" fill="currentColor"/>
@@ -35,11 +35,11 @@
             <span>Назад к проекту</span>
         </a>
 
-        <form id="create-ticket-form" class="ticket-form" aria-label="Создание багтикета" action="../project-w-r/index.html?reserved=1" method="post">
+        <form id="create-ticket-form" class="ticket-form" aria-label="Создание багтикета" method="post" enctype="multipart/form-data">
             <div class="ticket-fields">
                 <div class="ticket-field">
                     <label for="ticket-title">Название тикета <span class="ticket-required" aria-hidden="true">*</span></label>
-                    <input class="ticket-control" id="ticket-title" name="title" type="text" placeholder="Введите название" maxlength="120" required>
+                    <input class="ticket-control" id="ticket-title" name="name" type="text" placeholder="Введите название" maxlength="120" required>
                 </div>
 
                 <div class="ticket-field">
@@ -98,6 +98,7 @@
                     <span>Приложить файлы</span>
                 </button>
                 <p id="ticket-file-error" role="status"></p>
+                <p id="ticket-draft-error" role="status"></p>
             </section>
 
             <div class="ticket-form-actions">
@@ -118,7 +119,7 @@
     </template>
 
     <script src="../main_script.js"></script>
-    <script src="../project-w-r/demo-tickets.js"></script>
+    <script src="draft-files.js"></script>
     <script src="script.js"></script>
 </body>
 </html>
