@@ -171,7 +171,7 @@ document.addEventListener("click", async (event) => {
     isLoggingOut = true;
 
     try {
-        const response = await fetch("api/auth/logout", {
+        const response = await fetch("/api/auth/logout", {
             method: "POST",
             credentials: "same-origin",
         });
