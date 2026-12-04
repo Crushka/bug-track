@@ -26,7 +26,8 @@ public class Ticket
 
     public QA Author { get; set; } = null!;
 
-    public Reservation? Reservation { get; set; }
+    public ICollection<Reservation> Reservations { get; set; }
+        = new List<Reservation>();
 
     public ICollection<FixSubmission> FixSubmissions { get; set; }
         = new List<FixSubmission>();

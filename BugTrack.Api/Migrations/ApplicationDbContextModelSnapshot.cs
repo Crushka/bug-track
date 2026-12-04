@@ -277,6 +277,7 @@ namespace BugTrack.Api.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("GitLink")
+                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<string>("Name")
@@ -321,7 +322,8 @@ namespace BugTrack.Api.Migrations
                     b.HasIndex("AssigneeId");
 
                     b.HasIndex("TicketId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter(" \"EndedAt\" IS NULL");
 
                     b.ToTable("Reservations");
                 });
@@ -583,7 +585,7 @@ namespace BugTrack.Api.Migrations
                     b.HasOne("BugTrack.Api.Entities.Chat", "Chat")
                         .WithMany("Messages")
                         .HasForeignKey("ChatId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Author");
@@ -634,8 +636,8 @@ namespace BugTrack.Api.Migrations
                         .IsRequired();
 
                     b.HasOne("BugTrack.Api.Entities.Ticket", "Ticket")
-                        .WithOne("Reservation")
-                        .HasForeignKey("BugTrack.Api.Entities.Reservation", "TicketId")
+                        .WithMany("Reservations")
+                        .HasForeignKey("TicketId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -676,7 +678,7 @@ namespace BugTrack.Api.Migrations
                     b.HasOne("BugTrack.Api.Entities.Project", "Project")
                         .WithMany("Tickets")
                         .HasForeignKey("ProjectId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Author");
@@ -755,7 +757,7 @@ namespace BugTrack.Api.Migrations
 
                     b.Navigation("FixSubmissions");
 
-                    b.Navigation("Reservation");
+                    b.Navigation("Reservations");
                 });
 
             modelBuilder.Entity("BugTrack.Api.Entities.Developer", b =>

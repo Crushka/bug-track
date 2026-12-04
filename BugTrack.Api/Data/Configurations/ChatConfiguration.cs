@@ -12,7 +12,7 @@ public class ChatConfiguration : IEntityTypeConfiguration<Chat>
             .WithOne(m => m.Chat)
             .HasForeignKey(m => m.ChatId)
             .IsRequired()
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Cascade);
         
         builder.HasOne(ch => ch.Team)
             .WithOne(t => t.Chat)
