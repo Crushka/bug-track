@@ -1,50 +1,5 @@
-const captain = {
-    id: "captain",
-    name: "Пользователь",
-    reservation: "Зарезервировано: Пользователь",
-    tickets: [
-        ["Список тикетов пуст", "После смены проекта тикеты видны только после перезагрузки."],
-        ["Код не копируется", "Кнопка копирования не добавляет код приглашения в буфер."],
-        ["Пропадает описание", "После сохранения правок описание тикета становится пустым."],
-        ["Сбрасывается сортировка", "После возврата к списку тикеты снова отсортированы по дате."],
-    ],
-};
-
-const teamMembers = [
-    {
-        id: "me",
-        name: "Вы",
-        reservation: "Зарезервировано вами",
-        tickets: [
-            ["Дубли сообщений", "При двойном клике сообщение появляется дважды."],
-            ["Сброс фильтра", "При возврате к списку тикетов выбранный фильтр сбрасывается."],
-            ["Пустой список тикетов", "После смены проекта тикеты появляются только после перезагрузки."],
-            ["Текст выходит за край", "Длинное название без пробелов не помещается в карточке."],
-            ["Не скачивается вложение", "Ссылка на файл в чате перестаёт работать после перезагрузки."],
-        ],
-    },
-    {
-        id: "developer",
-        name: "Пользователь",
-        reservation: "Зарезервировано: Пользователь",
-        tickets: [
-            ["Счётчик уведомлений", "После прочтения уведомления счётчик не уменьшается."],
-            ["Дата на день раньше", "В карточке тикета показывается предыдущий день вместо даты создания."],
-            ["Пропадает черновик", "Набранный текст чата теряется при переходе в настройки команды."],
-            ["Не виден новый участник", "Список команды не обновляется после принятия приглашения."],
-        ],
-    },
-];
-
-const freeTickets = [
-    ["Дата на день раньше", "В карточке тикета дата создания отображается на день раньше."],
-    ["Пропадает описание", "После сохранения правок описание тикета становится пустым."],
-    ["Счётчик уведомлений", "После прочтения уведомления счётчик не уменьшается."],
-    ["Не сохраняется приоритет", "После обновления страницы у тикета снова стоит прежний приоритет."],
-];
-
 function appendTickets(list, tickets, reservation) {
-    for (const [name, description] of tickets) {
+    for (const { name, description } of tickets) {
         const card = document.createElement("li");
         card.className = "team-ticket";
 
@@ -65,20 +20,93 @@ function appendTickets(list, tickets, reservation) {
     }
 }
 
-const memberTemplate = document.querySelector("#team-member-template");
+async function requestTeam(url, method = "GET") {
+    const response = await fetch(url, { method, cache: "no-store" });
+    if (response.status === 401 || response.status === 403) {
+        window.location.replace("/workspace");
+        return null;
+    }
+    return response;
+}
 
-if (memberTemplate) {
-    function renderMember(member) {
-        const block = memberTemplate.content.firstElementChild.cloneNode(true);
-        block.querySelector(".team-member-name").textContent = member.name;
-        block.querySelector(".ticket-more").href = `tickets.html?member=${encodeURIComponent(member.id)}`;
-        appendTickets(block.querySelector(".team-ticket-grid"), member.tickets.slice(0, 3), member.reservation);
-        return block;
+function memberDisplayName(member) {
+    return member.isSelf ? "Вы" : member.name;
+}
+
+function reservationLabel(member) {
+    return member.isSelf ? "Зарезервировано вами" : `Зарезервировано: ${member.name}`;
+}
+
+function renderMember(template, member) {
+    const block = template.content.firstElementChild.cloneNode(true);
+    block.querySelector(".team-member-name").textContent = memberDisplayName(member);
+    block.querySelector(".ticket-more").href =
+        `tickets.html?member=${encodeURIComponent(member.id)}`;
+
+    const list = block.querySelector(".team-ticket-grid");
+    appendTickets(list, member.reservedTickets, reservationLabel(member));
+    if (member.reservedTickets.length === 0) {
+        const empty = document.createElement("li");
+        empty.textContent = "У участника пока нет зарезервированных тикетов.";
+        list.append(empty);
     }
 
-    document.querySelector("#captain-member").append(renderMember(captain));
-    document.querySelector("#team-members-list").append(...teamMembers.map(renderMember));
+    return block;
 }
+
+function enableLeaveButton(teamId) {
+    const button = document.querySelector(".team-leave");
+    const status = document.querySelector("#team-leave-status");
+    button.disabled = false;
+
+    button.addEventListener("click", async () => {
+        if (button.disabled) return;
+
+        button.disabled = true;
+        status.textContent = "Выходим из команды…";
+        try {
+            const response = await requestTeam(
+                `/api/teams/${encodeURIComponent(teamId)}/members/me`, "DELETE"
+            );
+            if (!response) return;
+            if (response.status !== 204) throw new Error(`HTTP ${response.status}`);
+
+            window.location.replace("/workspace");
+        } catch {
+            status.textContent = "Не удалось выйти из команды. Попробуйте ещё раз.";
+            button.disabled = false;
+        }
+    });
+}
+
+async function renderTeamPage(template) {
+    const status = document.querySelector("#team-load-status");
+    try {
+        const response = await requestTeam("/api/teams/current");
+        if (!response) return;
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+        const team = await response.json();
+        const captain = document.querySelector("#captain-member");
+        captain.replaceChildren(team.captain
+            ? renderMember(template, team.captain)
+            : "Капитан команды отсутствует.");
+
+        const members = document.querySelector("#team-members-list");
+        members.replaceChildren(...team.members.map(member => renderMember(template, member)));
+        if (team.members.length === 0) {
+            members.textContent = "В команде пока нет других участников.";
+        }
+
+        enableLeaveButton(team.teamId);
+        status.textContent = "";
+    } catch {
+        status.textContent = "Не удалось загрузить команду.";
+    }
+}
+
+const memberTemplate = document.querySelector("#team-member-template");
+if (memberTemplate) void renderTeamPage(memberTemplate);
 
 const ticketList = document.querySelector("#member-tickets");
 
@@ -111,7 +139,7 @@ async function renderDeveloperTickets(ticketList, isFree) {
 
         appendTickets(
             ticketList,
-            tickets.map(ticket => [ticket.name, ticket.description]),
+            tickets,
             isFree ? "Не назначен" : "Зарезервировано вами"
         );
 
@@ -124,34 +152,51 @@ async function renderDeveloperTickets(ticketList, isFree) {
     }
 }
 
-function renderTicketPage(ticketList) {
+async function renderTicketPage(ticketList) {
     const params = new URLSearchParams(window.location.search);
-
-    if (params.get("from") === "developer") {
-        void renderDeveloperTickets(ticketList, params.get("scope") === "free");
-        return;
-    }
-
-    if (params.get("scope") === "free") {
-        document.title = "Свободные багтикеты — BugTrack";
-        document.querySelector("#member-tickets-title").textContent = "Свободные багтикеты";
-        ticketList.setAttribute("aria-label", "Все свободные багтикеты");
-        appendTickets(ticketList, freeTickets, "Не назначен");
-        return;
-    }
-
     const memberId = params.get("member");
-    const member = [captain, ...teamMembers].find(({ id }) => id === memberId);
+    const isFree = params.get("scope") === "free";
 
-    if (member) {
+    if (params.get("from") === "developer" || (!memberId && isFree)) {
+        await renderDeveloperTickets(ticketList, isFree);
+        return;
+    }
+
+    const status = document.querySelector("#member-tickets-empty");
+    status.hidden = false;
+    if (!memberId) {
+        status.textContent = "Участник команды не найден.";
+        return;
+    }
+
+    status.textContent = "Загрузка тикетов…";
+    try {
+        const response = await requestTeam(
+            `/api/teams/current/members/${encodeURIComponent(memberId)}`
+        );
+        if (!response) return;
+        if (response.status === 404) {
+            status.textContent = "Участник команды не найден.";
+            return;
+        }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+        const member = await response.json();
         const owner = document.querySelector("#member-tickets-owner");
-        owner.textContent = member.id === captain.id ? `${member.name} · Капитан команды` : member.name;
+        const roleSuffix = member.isCaptain ? " · Капитан команды" : "";
+        owner.textContent = memberDisplayName(member) + roleSuffix;
         owner.hidden = false;
-        appendTickets(ticketList, member.tickets, member.reservation);
-    } else {
-        ticketList.hidden = true;
-        document.querySelector("#member-tickets-empty").hidden = false;
+
+        appendTickets(ticketList, member.reservedTickets, reservationLabel(member));
+        status.textContent = "У участника пока нет зарезервированных тикетов.";
+        status.hidden = member.reservedTickets.length > 0;
+    } catch {
+        status.textContent = "Не удалось загрузить тикеты.";
     }
 }
 
-if (ticketList) renderTicketPage(ticketList);
+if (ticketList) void renderTicketPage(ticketList);
+
+window.addEventListener("pageshow", event => {
+    if (event.persisted) window.location.reload();
+});

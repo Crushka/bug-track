@@ -54,6 +54,9 @@ public sealed class ProjectService(ApplicationDbContext db)
             return new CreateProjectResult(CreateProjectStatus.InvalidInput);
         }
 
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await TeamMembershipLocks.LockUserAsync(db, userId, ct);
+
         var developer = await db.Developers
             .Include(d => d.LedTeam)
             .SingleOrDefaultAsync(d => d.Id == userId, ct);
@@ -96,6 +99,7 @@ public sealed class ProjectService(ApplicationDbContext db)
         try
         {
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
         }
         catch (DbUpdateException)
         {
@@ -106,17 +110,28 @@ public sealed class ProjectService(ApplicationDbContext db)
     }
 
     public async Task<JoinProjectResult> JoinAsync(
-        Guid userId,
-        string? inviteCode,
-        CancellationToken ct)
+        Guid userId, string? inviteCode, CancellationToken ct)
     {
         var trimmedInviteCode = inviteCode?.Trim() ?? "";
         if (trimmedInviteCode.Length == 0)
             return new JoinProjectResult(JoinProjectStatus.NotFound);
 
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        var teamId = await db.Teams
+            .Where(team => team.InviteCode == trimmedInviteCode)
+            .Select(team => (Guid?)team.Id)
+            .SingleOrDefaultAsync(ct);
+
+        if (teamId is not Guid id)
+            return new JoinProjectResult(JoinProjectStatus.NotFound);
+
+        await TeamMembershipLocks.LockTeamAsync(db, id, ct);
+        await TeamMembershipLocks.LockUserAsync(db, userId, ct);
+
         var developer = await db.Developers
-            .Include(d => d.LedTeam)
-            .SingleOrDefaultAsync(d => d.Id == userId, ct);
+            .Include(member => member.LedTeam)
+            .SingleOrDefaultAsync(member => member.Id == userId, ct);
 
         if (developer is null)
             return new JoinProjectResult(JoinProjectStatus.Forbidden);
@@ -125,8 +140,8 @@ public sealed class ProjectService(ApplicationDbContext db)
             return new JoinProjectResult(JoinProjectStatus.AlreadyInTeam);
 
         var team = await db.Teams
-            .Where(t => t.InviteCode == trimmedInviteCode)
-            .Select(t => new { t.Id, t.ProjectId })
+            .Where(team => team.Id == id && team.InviteCode == trimmedInviteCode)
+            .Select(team => new { team.Id, team.ProjectId })
             .SingleOrDefaultAsync(ct);
 
         if (team is null)
@@ -134,7 +149,8 @@ public sealed class ProjectService(ApplicationDbContext db)
 
         developer.TeamId = team.Id;
         await db.SaveChangesAsync(ct);
-        
+        await tx.CommitAsync(ct);
+
         return new JoinProjectResult(JoinProjectStatus.Joined, team.ProjectId);
     }
 }

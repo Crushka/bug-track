@@ -237,16 +237,10 @@ async function loadDashboard() {
     const isCaptain = data.role === "Captain";
     const role = isCaptain ? "Капитан команды" : "Разработчик";
 
-    document.querySelector("#developer-name").textContent = data.name;
-    document.querySelector("#developer-role").textContent = role;
     document.querySelector("#developer-greeting").textContent = `Приветствую, ${data.name}!`;
     document.querySelector("#greeting-role").textContent = role;
     document.querySelector("#project-name").textContent = data.projectName;
     document.querySelector("#project-role").textContent = `Роль: ${role.toLowerCase()}`;
-
-    const account = document.querySelector("#account-mount");
-    account.dataset.accountIcon = isCaptain ? "captain-icon" : "developer-icon";
-    setAccountIcon(account);
 
     document.querySelector("#developer-count").textContent =
         `Разработчиков в команде: ${data.developerCount}`;

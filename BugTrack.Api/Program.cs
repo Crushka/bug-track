@@ -25,6 +25,8 @@ builder.Services.AddScoped<ProjectQueryService>();
 builder.Services.AddScoped<ProjectReservationService>();
 builder.Services.AddScoped<ProjectService>();
 builder.Services.AddScoped<NotificationService>();
+builder.Services.AddScoped<TeamQueryService>();
+builder.Services.AddScoped<TeamMembershipService>();
 
 builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)

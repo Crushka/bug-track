@@ -7,10 +7,6 @@ body.app-page.team-page {
     gap: 10px;
 }
 
-.team-page .app-header #user-info {
-    width: 79px;
-}
-
 .team-page #user-info > :last-child {
     color: var(--color-muted);
     font-size: 10px;

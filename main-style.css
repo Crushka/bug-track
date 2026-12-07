@@ -63,6 +63,7 @@ body.app-page {
     height: 48px;
     align-items: center;
     gap: 14px;
+    min-width: 0;
 }
 
 .app-header #account-mount {
@@ -70,10 +71,23 @@ body.app-page {
     align-items: center;
 }
 
+.app-header #user-role {
+    color: var(--color-muted);
+    font-size: 10px;
+}
+
 .app-header #user-info {
     color: var(--color-text);
     font-size: 12px;
     line-height: 16px;
+    min-width: 0;
+}
+
+.app-header #user-name,
+.app-header #user-role {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .app-header #logo {
