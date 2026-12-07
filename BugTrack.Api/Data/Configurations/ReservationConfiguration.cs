@@ -9,13 +9,13 @@ public class ReservationConfiguration : IEntityTypeConfiguration<Reservation>
     public void Configure(EntityTypeBuilder<Reservation> builder)
     {
         builder.HasIndex(r => r.TicketId)
-            .IsUnique();
+            .IsUnique()
+            .HasFilter(""" "EndedAt" IS NULL""");
 
         builder.HasOne(r => r.Ticket)
-            .WithOne(t => t.Reservation)
-            .HasForeignKey<Reservation>(r => r.TicketId)
+            .WithMany(t => t.Reservations)
+            .HasForeignKey(r => r.TicketId)
             .IsRequired()
             .OnDelete(DeleteBehavior.Restrict);
-            
     }
 }

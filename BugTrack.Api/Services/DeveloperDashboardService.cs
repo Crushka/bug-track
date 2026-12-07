@@ -33,9 +33,7 @@ public sealed class DeveloperDashboardService(ApplicationDbContext db)
 
         var reserved = await tickets
             .Where(ticket => ticket.Status != TicketStatus.Closed
-                && ticket.Reservation != null
-                && ticket.Reservation.EndedAt == null
-                && ticket.Reservation.AssigneeId == userId)
+                && ticket.Reservations.Any(r => r.EndedAt == null && r.AssigneeId == userId))
             .OrderBy(ticket => ticket.Deadline)
             .ThenBy(ticket => ticket.Id)
             .Select(ticket => new DashboardTicket(ticket.Id, ticket.Name, ticket.Description))
@@ -43,7 +41,7 @@ public sealed class DeveloperDashboardService(ApplicationDbContext db)
 
         var free = await tickets
             .Where(ticket => ticket.Status == TicketStatus.Open
-                && (ticket.Reservation == null || ticket.Reservation.EndedAt != null))
+                && !ticket.Reservations.Any(r=> r.EndedAt == null))
             .OrderBy(ticket => ticket.Deadline)
             .ThenBy(ticket => ticket.Id)
             .Select(ticket => new DashboardTicket(ticket.Id, ticket.Name, ticket.Description))

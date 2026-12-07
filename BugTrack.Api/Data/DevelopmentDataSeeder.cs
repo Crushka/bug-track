@@ -51,6 +51,7 @@ public static class DevelopmentDataSeeder
         {
             Name = "BugTrack Sandbox",
             Description = "Тестовый проект для проверки страницы разработчика.",
+            GitLink = "https://github.com/example/bugtrack-sandbox",
             Tester = qa
         };
 
@@ -102,14 +103,52 @@ public static class DevelopmentDataSeeder
 
             if (assignee is not null)
             {
-                ticket.Reservation = new Reservation
+                ticket.Reservations.Add(new Reservation
                 {
                     Assignee = assignee,
                     AssignedBy = captain
-                };
+                });
             }
 
             db.Tickets.Add(ticket);
         }
     }
+    
+    public static void SeedFreeDevelopers(
+    ApplicationDbContext db,
+    IPasswordHasher<User> passwordHasher,
+    string testPassword)
+{
+    var accounts = new[]
+    {
+        (Login: "test-dev-free-1", Name: "Олег Новиков"),
+        (Login: "test-dev-free-2", Name: "Дарья Волкова")
+    };
+
+    var logins = accounts.Select(a => a.Login).ToArray();
+    var existingLogins = db.Users
+        .Where(u => logins.Contains(u.Login))
+        .Select(u => u.Login)
+        .ToHashSet();
+
+    var added = false;
+    foreach (var account in accounts)
+    {
+        if (existingLogins.Contains(account.Login))
+            continue;
+
+        var developer = new Developer
+        {
+            Login = account.Login,
+            Name = account.Name,
+            PasswordHash = ""
+        };
+        developer.PasswordHash = passwordHasher.HashPassword(developer, testPassword);
+        db.Developers.Add(developer);
+        added = true;
+    }
+
+    if (added)
+        db.SaveChanges();
+}
 }

@@ -1,0 +1,64 @@
+using BugTrack.Api.Data;
+using BugTrack.Api.Entities.Enums;
+using Microsoft.EntityFrameworkCore;
+
+namespace BugTrack.Api.Services;
+
+public sealed record NotificationItemDto(
+    Guid Id,
+    string Type,
+    string Description,
+    DateTime CreatedAt,
+    DateTime? ReadAt,
+    string? Url);
+
+public sealed record NotificationsResponseDto(
+    IReadOnlyList<NotificationItemDto> Items,
+    int UnreadCount);
+
+public sealed class NotificationService(ApplicationDbContext db)
+{
+    public async Task<NotificationsResponseDto> GetForUserAsync(
+        Guid userId, CancellationToken ct)
+    {
+        var unreadCount = await db.Notifications
+            .CountAsync(n => n.RecipientId == userId && n.ReadAt == null, ct);
+
+        var rows = await db.Notifications
+            .AsNoTracking()
+            .Where(n => n.RecipientId == userId)
+            .OrderByDescending(n => n.CreatedAt)
+            .ThenByDescending(n => n.Id)
+            .Take(50)
+            .Select(n => new
+            {
+                n.Id,
+                n.Type,
+                n.Description,
+                n.CreatedAt,
+                n.ReadAt,
+                n.TicketId
+            })
+            .ToListAsync(ct);
+
+        var items = rows.Select(n => new NotificationItemDto(
+            n.Id,
+            FormatType(n.Type),
+            n.Description,
+            n.CreatedAt,
+            n.ReadAt,
+            null
+        )).ToList();
+
+        return new NotificationsResponseDto(items, unreadCount);
+    }
+
+    private static string FormatType(NotificationType type) => type switch
+    {
+        NotificationType.Team => "team",
+        NotificationType.Accepted => "accepted",
+        NotificationType.Rejected => "rejected",
+        NotificationType.NewDeadline => "newDeadline",
+        _ => type.ToString()
+    };
+}

@@ -8,7 +8,7 @@ public class Project
 
     public required string Description { get; set; }
 
-    public string? GitLink { get; set; }
+    public required string GitLink { get; set; }
 
     public Guid? TesterId { get; set; }
 

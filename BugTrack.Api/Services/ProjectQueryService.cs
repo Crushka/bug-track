@@ -90,9 +90,10 @@ public sealed class ProjectQueryService(ApplicationDbContext db)
                         ticket.Name,
                         ticket.Description,
                         ticket.Status != TicketStatus.Closed
-                            && ticket.Reservation != null
-                            && ticket.Reservation.EndedAt == null
-                            ? ticket.Reservation.Assignee.Name
+                            ? ticket.Reservations
+                                .Where(reservation => reservation.EndedAt == null)
+                                .Select(reservation => reservation.Assignee.Name)
+                                .FirstOrDefault()
                             : null,
                         ticket.Status == TicketStatus.LeadReview
                             ? "На проверке у капитана"
