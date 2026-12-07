@@ -270,12 +270,14 @@ body.app-page.create-ticket-page {
 }
 
 #ticket-form-error,
-#ticket-file-error {
+#ticket-file-error,
+#ticket-draft-error {
     color: var(--color-error);
     font-size: 14px;
 }
 
-#ticket-file-error:not(:empty) {
+#ticket-file-error:not(:empty),
+#ticket-draft-error:not(:empty) {
     margin-top: 8px;
 }
 
@@ -291,7 +293,12 @@ body.app-page.create-ticket-page {
     text-transform: uppercase;
 }
 
-.ticket-submit:hover {
+.ticket-submit:hover:not(:disabled) {
     border-color: var(--color-primary-hover);
     background-color: var(--color-primary-hover);
+}
+
+.ticket-submit:disabled {
+    cursor: wait;
+    opacity: 0.65;
 }

@@ -11,9 +11,9 @@
     <header class="app-header">
         <div id="user-box">
             <div id="account-mount"></div>
-            <div id="user-info">
-                <p>Пользователь</p>
-                <p>Разработчик</p>
+            <div id="user-info" aria-live="polite">
+                <p id="user-name">Загрузка профиля…</p>
+                <p id="user-role"></p>
             </div>
             <div id="notifications-mount"></div>
         </div>
@@ -35,6 +35,8 @@
             <span>Назад на главную</span>
         </a>
 
+        <p id="team-load-status" role="status">Загрузка команды…</p>
+
         <section class="team-captain" aria-labelledby="captain-title">
             <h2 id="captain-title" class="team-section-title">Капитан команды</h2>
             <div id="captain-member"></div>
@@ -48,6 +50,8 @@
         <div class="team-actions">
             <button class="team-leave" type="button" disabled>Выйти из команды</button>
         </div>
+
+        <p id="team-leave-status" role="status"></p>
     </main>
 
     <template id="team-member-template">
@@ -72,7 +76,7 @@
         </article>
     </template>
 
-    <script src="../main_script.js"></script>
-    <script src="script.js"></script>
+    <script src="/main_script.js?v=3"></script>
+    <script src="/team-page/script.js?v=3"></script>
 </body>
 </html>

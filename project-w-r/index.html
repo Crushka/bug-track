@@ -3,17 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Личный кабинет — BugTrack</title>
+    <title>Проект — BugTrack</title>
     <link rel="stylesheet" href="../main-style.css">
     <link rel="stylesheet" href="style.css">
 </head>
 <body class="app-page project-page">
     <header class="app-header">
         <div id="user-box">
-            <div id="account-mount" data-account-icon="qa-icon"></div>
-            <div id="user-info">
-                <p>Пользователь</p>
-                <p>Тестировщик</p>
+            <div id="account-mount"></div>
+            <div id="user-info" aria-live="polite">
+                <p id="user-name">Загрузка профиля…</p>
+                <p id="user-role"></p>
             </div>
             <div id="notifications-mount"></div>
         </div>
@@ -36,7 +36,7 @@
     <main class="project-layout">
         <div class="project-details">
             <div class="project-heading">
-                <h1>Личный кабинет</h1>
+                <h1 id="project-name">Проект</h1>
                 <a class="button project-back" href="../main-page-QA/index.html">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                         <path d="M13.0285 5.25L6.27848 12L13.0285 18.75L11.4375 20.341L3.0965 12L11.4375 3.65901L13.0285 5.25Z" fill="currentColor"/>
@@ -46,72 +46,37 @@
                 </a>
             </div>
 
-            <p class="project-description">Профиль пользователя и настройки аккаунта.</p>
+            <p id="project-status" class="project-status" role="status"></p>
+            <p class="project-description" hidden></p>
 
-            <div class="project-content">
+            <div class="project-content" hidden>
                 <div class="project-team">
                     <section class="project-team-group" aria-labelledby="project-captain-title">
                         <h2 id="project-captain-title">Капитан команды</h2>
                         <p class="project-member">
                             <svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true"><use href="#project-member-avatar"/></svg>
-                            <span>Илья Ковалёв</span>
+                            <span id="project-captain-name"></span>
                         </p>
                     </section>
 
                     <section class="project-team-group" aria-labelledby="project-team-title">
                         <h2 id="project-team-title">Состав команды</h2>
-                        <ul class="project-member-list">
-                            <li class="project-member">
-                                <svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true"><use href="#project-member-avatar"/></svg>
-                                <span>Алина Соколова</span>
-                            </li>
-                            <li class="project-member">
-                                <svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true"><use href="#project-member-avatar"/></svg>
-                                <span>Дмитрий Орлов</span>
-                            </li>
-                            <li class="project-member">
-                                <svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true"><use href="#project-member-avatar"/></svg>
-                                <span>Никита Кузнецов</span>
-                            </li>
-                            <li class="project-member">
-                                <svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true"><use href="#project-member-avatar"/></svg>
-                                <span>Марина Волкова</span>
-                            </li>
-                        </ul>
+                        <ul class="project-member-list"></ul>
                     </section>
 
                     <section class="project-repository" aria-labelledby="project-repository-title">
                         <h2 id="project-repository-title">Ссылка на проект</h2>
-                        <p>Репозиторий не указан</p>
+                        <p>
+                            <a id="project-repository-link" hidden></a>
+                            <span id="project-repository-empty">Репозиторий не указан</span>
+                        </p>
                     </section>
                 </div>
 
                 <section class="project-tickets" aria-labelledby="project-tickets-title">
                     <h2 id="project-tickets-title">Багтикеты</h2>
-                    <ul class="project-ticket-grid">
-                        <li class="project-ticket project-ticket--review">
-                            <div>
-                                <h3>Не сохраняется имя</h3>
-                                <p>Зарезервировано: Алина Соколова</p>
-                            </div>
-                            <p>После сохранения остаётся прежнее имя.</p>
-                            <p class="project-ticket-status">Ожидает принятия решения</p>
-                        </li>
-                        <li class="project-ticket">
-                            <div>
-                                <h3>Не обновляется аватар</h3>
-                                <p>Нет резервации</p>
-                            </div>
-                            <p>Новое фото видно только после обновления страницы.</p>
-                        </li>
-                        <li class="project-ticket">
-                            <div>
-                                <h3>Сбрасывается язык</h3>
-                                <p>Нет резервации</p>
-                            </div>
-                            <p>После повторного входа возвращается язык по умолчанию.</p>
-                        </li>
-                    </ul>
+                    <ul class="project-ticket-grid"></ul>
+                    <p id="project-tickets-empty" hidden>Багтикетов пока нет.</p>
 
                     <div class="project-tickets-actions">
                         <button class="ticket-more" type="button" disabled>
@@ -126,7 +91,8 @@
         </div>
 
         <div class="project-reservation">
-            <div id="project-reservation-prompt">
+            <p id="project-reservation-message" class="project-status" role="status"></p>
+            <div id="project-reservation-prompt" hidden>
                 <p id="project-unreserved-status" class="project-reservation-status">Вы не тестируете проект</p>
                 <button id="reserve-project" class="project-reservation-button" type="button" aria-describedby="project-unreserved-status">Зарезервировать проект</button>
             </div>
@@ -134,12 +100,30 @@
                 <p id="project-reserved-status" class="project-reservation-status project-reservation-status--active">Вы тестируете проект</p>
                 <div class="project-reservation-actions">
                     <button id="leave-project" class="project-reservation-button project-reservation-button--outline project-reservation-button--leave" type="button" aria-describedby="project-reserved-status">Покинуть проект</button>
-                    <button class="project-reservation-button project-reservation-button--outline" type="button" disabled>Посмотреть предложения к дедлайну</button>
+                    <button id="show-deadline-proposals" class="project-reservation-button project-reservation-button--outline" type="button" aria-haspopup="dialog" aria-controls="deadline-proposals">Посмотреть предложения к дедлайну</button>
                     <a class="project-reservation-button project-create-ticket" href="../create-ticket/index.html">Создать багтикет</a>
                 </div>
             </div>
         </div>
     </main>
+
+    <template id="project-member-template">
+        <li class="project-member">
+            <svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true"><use href="#project-member-avatar"/></svg>
+            <span></span>
+        </li>
+    </template>
+
+    <dialog id="deadline-proposals" class="project-dialog" aria-labelledby="deadline-proposals-title">
+        <div class="project-dialog-heading">
+            <h2 id="deadline-proposals-title">Предложения к дедлайну</h2>
+            <form method="dialog">
+                <button class="project-dialog-close" type="submit" autofocus>Закрыть</button>
+            </form>
+        </div>
+        <p id="deadline-proposals-status" class="project-status" role="status"></p>
+        <ul id="deadline-proposals-list"></ul>
+    </dialog>
 
     <script src="../main_script.js"></script>
     <script src="demo-tickets.js"></script>

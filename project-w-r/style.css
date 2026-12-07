@@ -80,11 +80,20 @@ body.app-page.project-page {
     line-height: 24px;
 }
 
+.project-status:not(:empty) {
+    margin: 12px 0;
+    color: var(--color-muted);
+}
+
 .project-content {
     display: grid;
     grid-template-columns: 492px 683px;
     gap: 46px;
     margin: 32px 0 0 10px;
+}
+
+.project-content[hidden] {
+    display: none;
 }
 
 .project-content h2 {
@@ -133,6 +142,7 @@ body.app-page.project-page {
     color: var(--color-muted);
     font-size: 16px;
     line-height: 24px;
+    overflow-wrap: anywhere;
 }
 
 .project-ticket-grid {
@@ -242,8 +252,71 @@ body.app-page.project-page {
     cursor: pointer;
 }
 
+.project-reservation-button:disabled,
+.project-create-ticket[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.6;
+}
+
 .project-create-ticket {
     display: grid;
     place-items: center;
     text-decoration: none;
+}
+
+.project-dialog {
+    width: min(560px, calc(100% - 32px));
+    max-height: 75vh;
+    margin: auto;
+    padding: 20px;
+    border: 2px solid var(--color-border);
+    border-radius: 16px;
+    background-color: var(--color-white);
+    color: var(--color-text);
+}
+
+.project-dialog::backdrop {
+    background-color: rgb(30 41 59 / 45%);
+}
+
+.project-dialog-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.project-dialog-heading h2 {
+    font-size: 24px;
+    font-weight: 400;
+}
+
+.project-dialog-close {
+    padding: 8px 12px;
+    border: 1px solid var(--color-primary);
+    border-radius: 16px;
+    background-color: var(--color-white);
+    color: var(--color-primary);
+    font: inherit;
+    cursor: pointer;
+}
+
+#deadline-proposals-list {
+    display: grid;
+    gap: 12px;
+    padding: 0;
+    list-style: none;
+}
+
+#deadline-proposals-list:not(:empty) {
+    margin-top: 16px;
+}
+
+#deadline-proposals-list li {
+    display: grid;
+    gap: 6px;
+    padding: 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    overflow-wrap: anywhere;
 }

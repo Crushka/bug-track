@@ -37,15 +37,12 @@ const initializePanel = (mount, toggleSelector, panelSelector) => {
     });
 };
 
-const setAccountIcon = (mount) => {
+const setAccountIcon = (mount, iconId = "developer-icon") => {
     const button = mount.querySelector("#user-icon");
     const icons = mount.querySelector("#account-avatars")?.content;
     if (!button || !icons) return;
 
-    const defaultIconId = "developer-icon";
-    const iconId = mount.dataset.accountIcon || defaultIconId;
-    const icon = icons.getElementById(iconId) || icons.getElementById(defaultIconId);
-
+    const icon = icons.getElementById(iconId) || icons.getElementById("developer-icon");
     if (icon) button.replaceChildren(icon.cloneNode(true));
 };
 
@@ -160,43 +157,75 @@ function startNotifications(mount) {
     }, 5_000);
 }
 
+let isLoggingOut = false;
 
+document.addEventListener("click", async (event) => {
+    const logoutLink = event.target.closest?.(".account-logout");
+    if(!logoutLink) return;
 
-loadSharedComponent("#account-mount", "account.html", "#user-icon", "#account-manage", setAccountIcon);
-loadSharedComponent("#notifications-mount", "notifications.html", "#notification-btn", "#notification-box");
+    event.preventDefault();
+    if(isLoggingOut) return;
+    isLoggingOut = true;
 
-async function loadUserProfile() {
+    try {
+        const response = await fetch("/api/auth/logout", {
+            method: "POST",
+            credentials: "same-origin",
+        });
+
+        if(!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+
+        window.location.replace("/autoriztion/autorization.html");
+    } catch(error) {
+        isLoggingOut = false;
+        console.error("Не удалось выйти из аккаунта", error);
+        alert("Не удалось выйти из аккаунта попробуйте еще раз.")
+    }
+});
+
+async function initializeUserHeader() {
+    const box = document.querySelector("#user-box");
     const nameElement = document.querySelector("#user-name");
     const roleElement = document.querySelector("#user-role");
+    if (!box || !nameElement || !roleElement) return;
 
-    if (!nameElement || !roleElement) {
-        return;
-    }
-
-    const roleNames = new Map([
-        ["Developer", "Разработчик"],
-        ["QA", "Тестировщик"]
+    const optionalProfile = box.hasAttribute("data-optional-profile");
+    const roles = new Map([
+        ["Developer", { label: "Разработчик", icon: "developer-icon" }],
+        ["Captain", { label: "Капитан команды", icon: "captain-icon" }],
+        ["QA", { label: "Тестировщик", icon: "qa-icon" }],
     ]);
 
     try {
         const response = await fetch("/api/auth/me", { cache: "no-store" });
-
         if (response.status === 401) {
-            window.location.replace("/autoriztion/autorization.html");
+            if (!optionalProfile) window.location.replace("/autoriztion/autorization.html");
             return;
         }
 
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
         const profile = await response.json();
+        const role = roles.get(profile.role);
         nameElement.textContent = profile.name;
-        roleElement.textContent = roleNames.get(profile.role) ?? profile.role;
-    } catch {
+        roleElement.textContent = role?.label ?? profile.role;
+
+        loadSharedComponent(
+            "#account-mount", "account.html", "#user-icon", "#account-manage",
+            mount => setAccountIcon(mount, role?.icon)
+        );
+        loadSharedComponent(
+            "#notifications-mount", "notifications.html",
+            "#notification-btn", "#notification-box", startNotifications
+        );
+        box.hidden = false;
+    } catch (error) {
         nameElement.textContent = "Не удалось загрузить профиль";
         roleElement.textContent = "";
+        console.error(error);
     }
 }
 
-loadUserProfile();
+void initializeUserHeader();

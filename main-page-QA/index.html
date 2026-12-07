@@ -10,10 +10,10 @@
 <body class="app-page qa-page">
     <header class="app-header">
         <div id="user-box">
-            <div id="account-mount" data-account-icon="qa-icon"></div>
-            <div id="user-info">
-                <p>Пользователь</p>
-                <p>Тестировщик</p>
+            <div id="account-mount"></div>
+            <div id="user-info" aria-live="polite">
+                <p id="user-name">Загрузка профиля…</p>
+                <p id="user-role"></p>
             </div>
             <div id="notifications-mount"></div>
         </div>
@@ -33,106 +33,44 @@
         </div>
 
         <div class="qa-projects">
-            <section class="qa-project-column" aria-labelledby="assigned-projects-title">
+            <section class="qa-project-column" data-project-scope="testing" data-project-limit="6" aria-labelledby="assigned-projects-title">
                 <div class="qa-projects-heading">
                     <h2 id="assigned-projects-title">Проекты, которые вы тестируете</h2>
                 </div>
-                <ul class="qa-project-grid qa-project-grid--assigned">
-                    <li class="qa-project-card qa-project-card--linked">
-                        <a class="qa-project-link" href="../project-w-r/index.html" aria-labelledby="profile-project-title">
-                            <div>
-                                <h3 id="profile-project-title">Личный кабинет</h3>
-                                <p>3 разработчика</p>
-                            </div>
-                            <p>Профиль пользователя и настройки аккаунта.</p>
-                        </a>
-                    </li>
-                    <li class="qa-project-card">
-                        <div>
-                            <h3>Командный чат</h3>
-                            <p>2 разработчика</p>
-                        </div>
-                        <p>Переписка команды и обмен вложениями.</p>
-                    </li>
-                    <li class="qa-project-card">
-                        <div>
-                            <h3>Доска задач</h3>
-                            <p>4 разработчика</p>
-                        </div>
-                        <p>Тикеты, фильтры и статусы задач.</p>
-                    </li>
-                    <li class="qa-project-card">
-                        <div>
-                            <h3>Уведомления</h3>
-                            <p>2 разработчика</p>
-                        </div>
-                        <p>Оповещения о новых сообщениях и правках.</p>
-                    </li>
-                    <li class="qa-project-card">
-                        <div>
-                            <h3>Приглашения в команду</h3>
-                            <p>1 разработчик</p>
-                        </div>
-                        <p>Создание кодов и вход по приглашению.</p>
-                    </li>
-                    <li class="qa-project-card">
-                        <div>
-                            <h3>Поиск по проектам</h3>
-                            <p>3 разработчика</p>
-                        </div>
-                        <p>Поиск проектов по названию и участнику.</p>
-                    </li>
-                </ul>
-                <div class="qa-projects-actions">
-                    <button class="ticket-more" type="button" disabled>
+                <ul id="assigned-projects" class="qa-project-grid qa-project-grid--assigned"></ul>
+                <p class="qa-projects-status" role="status"></p>
+                <div class="qa-projects-actions" hidden>
+                    <a class="ticket-more qa-projects-more" href="projects.html?scope=testing" aria-label="Показать все проекты, которые вы тестируете" hidden>
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                             <path d="M5 12h14M12 5v14" stroke="currentColor" stroke-width="2"/>
                         </svg>
                         <span>Показать ещё</span>
-                    </button>
+                    </a>
+                    <button class="ticket-more qa-projects-retry" type="button" aria-controls="assigned-projects" hidden>Попробовать ещё раз</button>
                 </div>
             </section>
 
-            <section class="qa-project-column qa-project-column--available" aria-labelledby="available-projects-title">
+            <section class="qa-project-column qa-project-column--available" data-project-scope="available" data-project-limit="3" aria-labelledby="available-projects-title">
                 <div class="qa-projects-heading">
                     <h2 id="available-projects-title">Проекты без тестировщика</h2>
                     <p>Возьмите эти проекты в свои руки!</p>
                 </div>
-                <ul class="qa-project-grid">
-                    <li class="qa-project-card">
-                        <div>
-                            <h3>Календарь релизов</h3>
-                            <p>2 разработчика</p>
-                        </div>
-                        <p>Планирование дат и просмотр ближайших релизов.</p>
-                    </li>
-                    <li class="qa-project-card">
-                        <div>
-                            <h3>Отчёты по багам</h3>
-                            <p>3 разработчика</p>
-                        </div>
-                        <p>Статистика по приоритетам и статусам тикетов.</p>
-                    </li>
-                    <li class="qa-project-card">
-                        <div>
-                            <h3>Журнал действий</h3>
-                            <p>1 разработчик</p>
-                        </div>
-                        <p>История изменений в проектах команды.</p>
-                    </li>
-                </ul>
-                <div class="qa-projects-actions">
-                    <button class="ticket-more" type="button" disabled>
+                <ul id="available-projects" class="qa-project-grid"></ul>
+                <p class="qa-projects-status" role="status"></p>
+                <div class="qa-projects-actions" hidden>
+                    <a class="ticket-more qa-projects-more" href="projects.html?scope=available" aria-label="Показать все проекты без тестировщика" hidden>
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                             <path d="M5 12h14M12 5v14" stroke="currentColor" stroke-width="2"/>
                         </svg>
                         <span>Показать ещё</span>
-                    </button>
+                    </a>
+                    <button class="ticket-more qa-projects-retry" type="button" aria-controls="available-projects" hidden>Попробовать ещё раз</button>
                 </div>
             </section>
         </div>
     </main>
 
     <script src="../main_script.js"></script>
+    <script src="script.js"></script>
 </body>
 </html>

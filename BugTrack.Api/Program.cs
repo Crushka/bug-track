@@ -20,6 +20,13 @@ builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<IUserProfileService, UserProfileService>();
 builder.Services.AddScoped<DeveloperDashboardService>();
 builder.Services.AddScoped<TeamChatService>();
+builder.Services.AddScoped<ProjectTicketService>();
+builder.Services.AddScoped<ProjectQueryService>();
+builder.Services.AddScoped<ProjectReservationService>();
+builder.Services.AddScoped<ProjectService>();
+builder.Services.AddScoped<NotificationService>();
+builder.Services.AddScoped<TeamQueryService>();
+builder.Services.AddScoped<TeamMembershipService>();
 
 builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -71,6 +78,7 @@ using (var scope = app.Services.CreateScope())
         if (app.Configuration.GetValue<bool>("SeedDeveloperTeam"))
         {
             DevelopmentDataSeeder.SeedDeveloperTeam(context, passwordHasher, testPassword);
+            DevelopmentDataSeeder.SeedFreeDevelopers(context, passwordHasher, testPassword);
         }
     }
 }

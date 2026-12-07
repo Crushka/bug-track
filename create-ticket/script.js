@@ -10,19 +10,167 @@ const stepEditor = document.querySelector("#ticket-step-editor");
 const openStepEditor = document.querySelector("#open-step-editor");
 const fileList = document.querySelector("#ticket-file-list");
 const filesInput = document.querySelector("#ticket-files");
+const attachButton = document.querySelector("#attach-ticket-files");
 const fileError = document.querySelector("#ticket-file-error");
+const draftError = document.querySelector("#ticket-draft-error");
 const chipTemplate = document.querySelector("#ticket-chip-template");
 const formError = document.querySelector("#ticket-form-error");
+const ticketSubmitButton = ticketForm.querySelector(".ticket-submit");
+const ticketBackLink = document.querySelector(".ticket-back");
+const ticketPageUrl = new URL(window.location.href);
+const ticketProjectId = ticketPageUrl.searchParams.get("projectId")?.trim();
+const ticketDraftKey = ticketProjectId ? `bugtrack:ticket-draft:${ticketProjectId}` : null;
+const filesByChip = new WeakMap();
 
-function appendChip(list, name, removeLabel) {
+let restoredDraft = readTicketDraft();
+if (ticketPageUrl.searchParams.get("new") === "1") {
+    void discardTicketDraft(restoredDraft);
+    restoredDraft = null;
+    ticketPageUrl.searchParams.delete("new");
+    window.history.replaceState(window.history.state, "", ticketPageUrl);
+}
+
+const ticketDraftId = restoredDraft?.id ?? createDraftToken();
+let draftFileRevision = restoredDraft?.fileRevision ?? null;
+let hasSavedTicketDraft = Boolean(restoredDraft);
+let ticketSubmitted = false;
+
+if (ticketProjectId) {
+    const projectReturnUrl = new URL(ticketBackLink.href);
+    projectReturnUrl.searchParams.set("projectId", ticketProjectId);
+    ticketBackLink.href = projectReturnUrl.href;
+    ticketForm.action = `/api/projects/${encodeURIComponent(ticketProjectId)}/tickets`;
+}
+
+function appendChip(list, name, removeLabel, onRemove) {
     const chip = chipTemplate.content.firstElementChild.cloneNode(true);
     chip.dataset.value = name;
     chip.querySelector("span").textContent = name;
 
     const removeButton = chip.querySelector("button");
     removeButton.setAttribute("aria-label", `${removeLabel} ${name}`);
-    removeButton.addEventListener("click", () => chip.remove());
+    removeButton.addEventListener("click", () => {
+        chip.remove();
+        onRemove();
+    });
     list.append(chip);
+    return chip;
+}
+
+function appendTicketStep(name) {
+    appendChip(stepList, name, "Удалить шаг", () => void saveTicketDraft());
+}
+
+function appendTicketFile(file) {
+    const chip = appendChip(fileList, file.name, "Удалить файл", () => void saveTicketDraft(true));
+    filesByChip.set(chip, file);
+}
+
+function getTicketSteps() {
+    return Array.from(stepList.children, chip => chip.dataset.value);
+}
+
+function getTicketFiles() {
+    return Array.from(fileList.children, chip => filesByChip.get(chip));
+}
+
+function createDraftToken() {
+    return crypto.getRandomValues(new Uint32Array(4)).join("-");
+}
+
+function readTicketDraft() {
+    if (!ticketDraftKey) return null;
+
+    try {
+        const draft = JSON.parse(localStorage.getItem(ticketDraftKey));
+        return typeof draft?.id === "string" ? draft : null;
+    } catch {
+        return null;
+    }
+}
+
+async function saveTicketDraft(filesChanged = false) {
+    if (!ticketDraftKey || ticketSubmitted) return;
+
+    const storedId = readTicketDraft()?.id;
+    if (storedId ? storedId !== ticketDraftId : hasSavedTicketDraft) return;
+
+    const files = filesChanged ? getTicketFiles() : null;
+    if (files) draftFileRevision = files.length > 0 ? createDraftToken() : null;
+    const fileRevision = draftFileRevision;
+
+    try {
+        localStorage.setItem(ticketDraftKey, JSON.stringify({
+            id: ticketDraftId,
+            title: titleInput.value,
+            description: descriptionInput.value,
+            priority: priorityInput.value,
+            deadline: deadlineInput.value,
+            steps: getTicketSteps(),
+            pendingStep: stepInput.value,
+            fileRevision,
+        }));
+        hasSavedTicketDraft = true;
+        draftError.textContent = "";
+    } catch {
+        draftError.textContent = "Не удалось сохранить черновик в браузере.";
+        return;
+    }
+
+    if (!files) return;
+    try {
+        await accessTicketDraftFiles("readwrite", store => fileRevision
+            ? store.put({ revision: fileRevision, files }, ticketDraftId)
+            : store.delete(ticketDraftId));
+    } catch {
+        fileError.textContent = "Не удалось сохранить вложения в черновике.";
+    }
+}
+
+async function discardTicketDraft(draft) {
+    if (!draft) return;
+
+    try {
+        if (readTicketDraft()?.id === draft.id) localStorage.removeItem(ticketDraftKey);
+        if (draft.fileRevision) {
+            await accessTicketDraftFiles("readwrite", store => store.delete(draft.id));
+        }
+    } catch (error) {
+        console.warn("Не удалось удалить черновик багтикета", error);
+    }
+}
+
+async function restoreTicketDraft(draft) {
+    if (!draft) return;
+
+    titleInput.value = draft.title ?? "";
+    descriptionInput.value = draft.description ?? "";
+    priorityInput.value = draft.priority ?? "";
+    deadlineInput.value = draft.deadline ?? "";
+    stepInput.value = draft.pendingStep ?? "";
+    updateDeadlineCaption();
+
+    if (Array.isArray(draft.steps)) draft.steps.forEach(appendTicketStep);
+    if (stepInput.value) {
+        stepEditor.hidden = false;
+        openStepEditor.setAttribute("aria-expanded", "true");
+    }
+
+    if (!draft.fileRevision) return;
+    attachButton.disabled = true;
+    ticketSubmitButton.disabled = true;
+    try {
+        const saved = await accessTicketDraftFiles("readonly", store => store.get(draft.id));
+        if (saved?.revision !== draft.fileRevision || !Array.isArray(saved.files)) {
+            throw new Error("Missing draft attachments");
+        }
+        saved.files.forEach(appendTicketFile);
+    } catch {
+        fileError.textContent = "Не удалось восстановить вложения черновика.";
+    } finally {
+        attachButton.disabled = false;
+        ticketSubmitButton.disabled = false;
+    }
 }
 
 function toggleStepEditor(isOpen) {
@@ -35,11 +183,12 @@ function addStep() {
     const name = stepInput.value.trim();
     if (!name) return;
 
-    appendChip(stepList, name, "Удалить шаг");
+    appendTicketStep(name);
     stepInput.value = "";
     formError.textContent = "";
     toggleStepEditor(false);
     openStepEditor.focus();
+    void saveTicketDraft();
 }
 
 openStepEditor.addEventListener("click", () => toggleStepEditor(stepEditor.hidden));
@@ -51,13 +200,15 @@ stepInput.addEventListener("keydown", (event) => {
     }
 });
 
-document.querySelector("#attach-ticket-files").addEventListener("click", () => filesInput.click());
+attachButton.addEventListener("click", () => filesInput.click());
 filesInput.addEventListener("change", () => {
     let hasUnsupportedFiles = false;
+    let filesChanged = false;
 
     for (const file of filesInput.files) {
         if (file.type.startsWith("image/") || /\.txt$/i.test(file.name)) {
-            appendChip(fileList, file.name, "Удалить файл");
+            appendTicketFile(file);
+            filesChanged = true;
         } else {
             hasUnsupportedFiles = true;
         }
@@ -65,6 +216,7 @@ filesInput.addEventListener("change", () => {
 
     fileError.textContent = hasUnsupportedFiles ? "Можно прикреплять только изображения и файлы .txt." : "";
     filesInput.value = "";
+    if (filesChanged) void saveTicketDraft(true);
 });
 
 function openDeadlinePicker(event) {
@@ -82,19 +234,26 @@ deadlineInput.addEventListener("click", openDeadlinePicker);
 deadlineInput.addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === " ") openDeadlinePicker(event);
 });
-deadlineInput.addEventListener("input", () => {
+function updateDeadlineCaption() {
     deadlineCaption.textContent = deadlineInput.value
         ? deadlineInput.value.split("-").reverse().join(".")
         : "Выбрать дедлайн";
-});
-
-function chipValues(list) {
-    return Array.from(list.children, (chip) => chip.dataset.value);
 }
 
-ticketForm.addEventListener("submit", (event) => {
+deadlineInput.addEventListener("input", updateDeadlineCaption);
+ticketForm.addEventListener("input", event => {
+    if (event.target !== filesInput) void saveTicketDraft();
+});
+
+ticketForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (ticketSubmitButton.disabled) return;
     formError.textContent = "";
+
+    if (!ticketProjectId) {
+        formError.textContent = "Откройте форму создания багтикета со страницы проекта.";
+        return;
+    }
 
     const title = titleInput.value.trim();
     const description = descriptionInput.value.trim();
@@ -105,26 +264,44 @@ ticketForm.addEventListener("submit", (event) => {
     }
 
     addStep();
-    const steps = chipValues(stepList);
+    const steps = getTicketSteps();
     if (steps.length === 0) {
         formError.textContent = "Добавьте хотя бы один шаг воспроизведения.";
         toggleStepEditor(true);
         return;
     }
 
-    try {
-        saveDemoProjectTicket({
-            title,
-            description,
-            steps,
-            priority: Number(priorityInput.value),
-            deadline: deadlineInput.value,
-            attachments: chipValues(fileList),
-        });
-    } catch {
-        formError.textContent = "Не удалось сохранить тикет в текущей вкладке.";
-        return;
+    const body = new FormData(ticketForm);
+    body.set("name", title);
+    body.set("description", description);
+    for (const step of steps) {
+        body.append("reproSteps", step);
+    }
+    for (const file of getTicketFiles()) {
+        body.append("files", file);
     }
 
-    window.location.assign(ticketForm.action);
+    const submitLabel = ticketSubmitButton.textContent;
+    ticketSubmitButton.disabled = true;
+    ticketSubmitButton.textContent = "Отправляем…";
+
+    try {
+        const response = await fetch(ticketForm.action, { method: "POST", body });
+        if (response.ok) {
+            ticketSubmitted = true;
+            await discardTicketDraft({ id: ticketDraftId, fileRevision: draftFileRevision });
+            window.location.assign(ticketBackLink.href);
+            return;
+        }
+
+        const error = await response.json().catch(() => null);
+        formError.textContent = error?.message || `Не удалось создать багтикет (HTTP ${response.status}).`;
+    } catch {
+        formError.textContent = "Не удалось связаться с сервером. Попробуйте ещё раз.";
+    }
+
+    ticketSubmitButton.disabled = false;
+    ticketSubmitButton.textContent = submitLabel;
 });
+
+void restoreTicketDraft(restoredDraft);
