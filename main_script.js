@@ -196,6 +196,7 @@ async function initializeUserHeader() {
         ["Developer", { label: "Разработчик", icon: "developer-icon" }],
         ["Captain", { label: "Капитан команды", icon: "captain-icon" }],
         ["QA", { label: "Тестировщик", icon: "qa-icon" }],
+        ["Admin", { label: "Админ", icon: "qa-icon" }]
     ]);
 
     try {

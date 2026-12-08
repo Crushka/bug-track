@@ -68,6 +68,18 @@
           Link="wwwroot/team-page/%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest"
           CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../admin/index.html;../admin/style.css;../admin/script.js"
+          Link="wwwroot/admin/%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../registration/index.html;../registration/script.js"
+          Link="wwwroot/registration/%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../assets/bugtrack.svg"
+          Link="wwwroot/assets/%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
 </ItemGroup>
 
 </Project>
