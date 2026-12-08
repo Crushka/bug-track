@@ -32,6 +32,8 @@ builder.Services.AddScoped<TeamMembershipService>();
 builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
 builder.Services.AddScoped<IAuthorizationHandler, AdminAuthorizationHandler>();
 builder.Services.AddScoped<IAdminProjectQueryService, AdminProjectQueryService>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<IRegistrationInvitationService, RegistrationInvitationService>();
 
 builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)

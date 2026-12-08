@@ -294,6 +294,49 @@ namespace BugTrack.Api.Migrations
                     b.ToTable("Projects");
                 });
 
+            modelBuilder.Entity("BugTrack.Api.Entities.RegistrationInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("IssuedByAdminId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RegisteredUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IssuedByAdminId");
+
+                    b.HasIndex("RegisteredUserId")
+                        .IsUnique();
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.ToTable("RegistrationInvitations");
+                });
+
             modelBuilder.Entity("BugTrack.Api.Entities.Reservation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -629,6 +672,24 @@ namespace BugTrack.Api.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Tester");
+                });
+
+            modelBuilder.Entity("BugTrack.Api.Entities.RegistrationInvitation", b =>
+                {
+                    b.HasOne("BugTrack.Api.Entities.Admin", "IssuedByAdmin")
+                        .WithMany()
+                        .HasForeignKey("IssuedByAdminId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BugTrack.Api.Entities.User", "RegisteredUser")
+                        .WithOne()
+                        .HasForeignKey("BugTrack.Api.Entities.RegistrationInvitation", "RegisteredUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("IssuedByAdmin");
+
+                    b.Navigation("RegisteredUser");
                 });
 
             modelBuilder.Entity("BugTrack.Api.Entities.Reservation", b =>
