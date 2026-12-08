@@ -87,6 +87,7 @@ public sealed class ProjectQueryService(ApplicationDbContext db)
                     .OrderBy(ticket => ticket.Deadline)
                     .ThenBy(ticket => ticket.Id)
                     .Select(ticket => new ProjectTicketPreview(
+                        ticket.Id,
                         ticket.Name,
                         ticket.Description,
                         ticket.Status != TicketStatus.Closed

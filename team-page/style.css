@@ -64,6 +64,12 @@ body.app-page.team-page {
     margin-top: 23px;
 }
 
+.team-captain-heading {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
 .team-section-title {
     display: flex;
     min-height: 40px;
@@ -123,6 +129,7 @@ body.app-page.team-page {
 }
 
 .team-ticket {
+    text-decoration: none;
     display: flex;
     min-height: 136px;
     flex-direction: column;
@@ -132,6 +139,11 @@ body.app-page.team-page {
     border-radius: 8px;
     background-color: var(--color-white);
     overflow-wrap: anywhere;
+}
+
+.team-ticket:hover,
+.team-ticket:focus-visible {
+    border-color: var(--color-primary);
 }
 
 .team-ticket-title {

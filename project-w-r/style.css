@@ -165,6 +165,12 @@ body.app-page.project-page {
     border-radius: 8px;
     background-color: var(--color-white);
     overflow-wrap: anywhere;
+    text-decoration: none;
+}
+
+.project-ticket:hover,
+.project-ticket:focus-visible {
+    border-color: var(--color-primary);
 }
 
 .project-ticket--review {
@@ -196,11 +202,13 @@ body.app-page.project-page {
     margin-top: 17px;
 }
 
-.project-tickets-actions .ticket-more:disabled {
-    border-color: var(--color-primary);
-    background-color: var(--color-primary);
-    cursor: default;
-    font-family: inherit;
+.project-tickets-actions[hidden] {
+    display: none;
+}
+
+.project-ticket-grid--full {
+    grid-template-columns: repeat(auto-fit, 328px);
+    margin-top: 24px;
 }
 
 .project-reservation {

@@ -9,7 +9,7 @@ namespace BugTrack.Api.Services;
 
 public sealed class TeamQueryService(ApplicationDbContext db)
 {
-    private sealed record TeamScope(Guid Id, Guid ProjectId, Guid LeaderId);
+    private sealed record TeamScope(Guid Id, Guid ProjectId, Guid LeaderId, string? InviteCode);
 
     public Task<bool> HasTeamAsync(Guid userId, CancellationToken ct) =>
         TeamsOf(userId).AnyAsync(ct);
@@ -34,7 +34,8 @@ public sealed class TeamQueryService(ApplicationDbContext db)
         return new TeamOverviewResponse(
             team.Id,
             rows.SingleOrDefault(member => member.IsCaptain),
-            rows.Where(member => !member.IsCaptain).ToList());
+            rows.Where(member => !member.IsCaptain).ToList(),
+            team.InviteCode);
     }
 
     public async Task<(bool HasTeam, TeamMemberResponse? Member)> GetMemberAsync(
@@ -62,7 +63,8 @@ public sealed class TeamQueryService(ApplicationDbContext db)
         TeamsOf(userId)
             .OrderByDescending(team => team.LeaderId == userId)
             .ThenBy(team => team.Id)
-            .Select(team => new TeamScope(team.Id, team.ProjectId, team.LeaderId))
+            .Select(team => new TeamScope(
+                team.Id, team.ProjectId, team.LeaderId, team.LeaderId == userId ? team.InviteCode : null))
             .FirstOrDefaultAsync(ct);
 
     private IQueryable<Developer> MembersOf(TeamScope team) =>

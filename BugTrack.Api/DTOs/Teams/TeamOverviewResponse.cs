@@ -1,9 +1,12 @@
+using System.Text.Json.Serialization;
+
 namespace BugTrack.Api.DTOs.Teams;
 
 public sealed record TeamOverviewResponse(
     Guid TeamId,
     TeamMemberResponse? Captain,
-    IReadOnlyList<TeamMemberResponse> Members);
+    IReadOnlyList<TeamMemberResponse> Members,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? InviteCode);
 
 public sealed record TeamMemberResponse(
     Guid Id,

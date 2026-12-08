@@ -1,7 +1,9 @@
 function appendTickets(list, tickets, reservation) {
-    for (const { name, description } of tickets) {
-        const card = document.createElement("li");
+    for (const { id, name, description } of tickets) {
+        const item = document.createElement("li");
+        const card = document.createElement("a");
         card.className = "team-ticket";
+        card.href = `../developer-ticket/index.html?ticketId=${encodeURIComponent(id)}`;
 
         const heading = document.createElement("div");
         const title = document.createElement("p");
@@ -16,7 +18,8 @@ function appendTickets(list, tickets, reservation) {
         summary.className = "team-ticket-description";
         summary.textContent = description;
         card.append(heading, summary);
-        list.append(card);
+        item.append(card);
+        list.append(item);
     }
 }
 
@@ -87,6 +90,13 @@ async function renderTeamPage(template) {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
         const team = await response.json();
+        if (typeof team.inviteCode === "string" && team.inviteCode) {
+            const inviteButton = document.querySelector("#team-invite-code");
+            inviteButton.querySelector(".invite-code-value").textContent = team.inviteCode;
+            enableInviteCodeCopy(inviteButton);
+            inviteButton.hidden = false;
+        }
+
         const captain = document.querySelector("#captain-member");
         captain.replaceChildren(team.captain
             ? renderMember(template, team.captain)

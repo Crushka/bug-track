@@ -185,6 +185,52 @@ document.addEventListener("click", async (event) => {
     }
 });
 
+async function copyInviteCode(text) {
+    try {
+        await navigator.clipboard.writeText(text);
+    } catch {
+        const focusedElement = document.activeElement;
+        const textarea = document.createElement("textarea");
+        textarea.value = text;
+        textarea.readOnly = true;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.append(textarea);
+        textarea.select();
+
+        try {
+            if (!document.execCommand("copy")) throw new Error("Clipboard is unavailable");
+        } finally {
+            textarea.remove();
+            focusedElement?.focus({ preventScroll: true });
+        }
+    }
+}
+
+function enableInviteCodeCopy(button) {
+    const code = button.querySelector(".invite-code-value").textContent;
+    const tooltip = button.querySelector(".copy-tooltip");
+    let timeout;
+
+    button.setAttribute("aria-label", `Скопировать код приглашения ${code}`);
+    button.addEventListener("click", async () => {
+        let message = "Скопировано!";
+        try {
+            await copyInviteCode(code);
+        } catch {
+            message = "Не удалось скопировать";
+        }
+
+        tooltip.classList.add("is-shown");
+        tooltip.textContent = message;
+        clearTimeout(timeout);
+        timeout = setTimeout(() => {
+            tooltip.classList.remove("is-shown");
+            tooltip.textContent = "";
+        }, 1500);
+    });
+}
+
 async function initializeUserHeader() {
     const box = document.querySelector("#user-box");
     const nameElement = document.querySelector("#user-name");

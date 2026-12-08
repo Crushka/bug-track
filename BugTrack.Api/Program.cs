@@ -19,6 +19,7 @@ builder.Services.AddScoped<ILoginService, LoginService>();
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<IUserProfileService, UserProfileService>();
 builder.Services.AddScoped<DeveloperDashboardService>();
+builder.Services.AddScoped<DeveloperTicketService>();
 builder.Services.AddScoped<TeamChatService>();
 builder.Services.AddScoped<ProjectTicketService>();
 builder.Services.AddScoped<ProjectQueryService>();

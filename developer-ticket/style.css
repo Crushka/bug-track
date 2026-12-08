@@ -1,0 +1,342 @@
+body.app-page.developer-ticket-page {
+    display: block;
+    overflow: auto;
+}
+
+.ticket-view {
+    display: flex;
+    flex-direction: column;
+    width: min(100%, 1440px);
+    min-height: 100vh;
+    margin-inline: auto;
+    padding: 112px clamp(20px, 4.25vw, 61px) 34px;
+    color: var(--color-text);
+}
+
+.ticket-view-heading,
+.ticket-view-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.ticket-view-heading {
+    padding: 3px 0 7px 10px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.ticket-view-heading h1 {
+    font-size: 32px;
+    line-height: 1.15;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+}
+
+.ticket-view-heading-actions,
+.ticket-view-deadline,
+.ticket-view-solution-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+}
+
+.ticket-view:not(.ticket-view--qa) [data-qa-only] {
+    display: none;
+}
+
+.ticket-view-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-width: 177px;
+    min-height: 48px;
+    padding: 8px 12px;
+    border: 2px solid var(--color-primary);
+    border-radius: 24px;
+    background: var(--color-white);
+    color: var(--color-primary);
+    font-size: 14px;
+    text-decoration: none;
+}
+
+.ticket-view-back:hover {
+    background: var(--color-primary-soft);
+}
+
+.ticket-view-details:not([hidden]) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+
+#ticket-load-status {
+    margin: 14px 10px;
+    color: var(--color-muted);
+}
+
+.ticket-view-priority {
+    margin: 12px 10px;
+    color: var(--color-muted);
+    font-size: 20px;
+    line-height: 24px;
+}
+
+.ticket-view-description {
+    margin: 0 39px 17px 29px;
+    font-size: 20px;
+    line-height: 24px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.ticket-view-chips,
+.ticket-view-images {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 0;
+    list-style: none;
+}
+
+.ticket-view-chips li,
+.ticket-view-downloads a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    min-height: 32px;
+    padding: 3px 16px 3px 8px;
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    font-size: 14px;
+    line-height: 24px;
+    overflow-wrap: anywhere;
+}
+
+#ticket-steps {
+    column-gap: 5px;
+}
+
+.ticket-view-chips svg {
+    flex: 0 0 auto;
+}
+
+.ticket-view-attachments {
+    margin: 65px 10px 0;
+}
+
+.ticket-view-attachments h2 {
+    margin-bottom: 28px;
+    font-size: 24px;
+    font-weight: 400;
+    line-height: 24px;
+}
+
+.ticket-view-images {
+    gap: 24px 32px;
+    margin-inline: 18px;
+}
+
+.ticket-view-images li {
+    width: min(328px, 100%);
+}
+
+.ticket-view-images a {
+    display: block;
+}
+
+.ticket-view-images img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 328 / 184;
+    object-fit: contain;
+    border: 2px solid var(--color-border);
+    background: var(--color-white);
+}
+
+.ticket-view-downloads {
+    margin: 16px 18px 0;
+}
+
+.ticket-view-downloads li {
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.ticket-view-downloads a {
+    border-radius: 4px;
+    background: var(--color-white);
+    text-decoration: none;
+}
+
+.ticket-view-downloads a:hover {
+    text-decoration: underline;
+}
+
+.ticket-view-footer {
+    align-items: flex-end;
+    margin-top: auto;
+    padding-top: 40px;
+    font-size: 20px;
+}
+
+.ticket-view:not(.ticket-view--qa) .ticket-view-deadline p {
+    line-height: 24px;
+}
+
+.ticket-view-reservation {
+    width: min(100%, 328px);
+    text-align: center;
+}
+
+#ticket-reservation-status {
+    margin-bottom: 6px;
+    color: var(--color-muted);
+    font-size: 14px;
+    line-height: 16px;
+}
+
+.ticket-view-reservation button {
+    width: 100%;
+    min-height: 48px;
+    border: 2px solid var(--color-primary);
+    border-radius: 4px;
+    background: var(--color-primary);
+    color: var(--color-white);
+    font: inherit;
+    font-size: 14px;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+#release-ticket {
+    background: var(--color-white);
+    color: var(--color-primary);
+}
+
+.ticket-view-reservation button:disabled {
+    opacity: 0.65;
+    cursor: default;
+}
+
+#reserve-ticket:hover:not(:disabled) {
+    border-color: var(--color-primary-hover);
+    background: var(--color-primary-hover);
+}
+
+#release-ticket:hover:not(:disabled) {
+    background: var(--color-primary-soft);
+}
+
+.ticket-view--qa .ticket-view-heading {
+    padding: 0 12px 10px 10px;
+}
+
+.ticket-view--qa .ticket-view-back {
+    gap: 10px;
+    padding-inline: 16px;
+}
+
+.ticket-view--qa .ticket-view-heading-actions {
+    gap: 18px;
+}
+
+.ticket-view--qa .ticket-view-description {
+    margin-inline: 28px;
+}
+
+.ticket-view-solution h2 {
+    font-weight: 400;
+    font-size: 24px;
+    line-height: 24px;
+}
+
+.ticket-view-solution {
+    margin-top: 52px;
+    padding: 27px 11px 0;
+    border-top: 1px solid var(--color-border);
+}
+
+.ticket-view-solution-status {
+    margin: 12px 18px 0;
+    color: var(--color-muted);
+    font-size: 20px;
+    line-height: 24px;
+}
+
+.ticket-view-solution-actions {
+    gap: 9px;
+    margin-top: 17px;
+}
+
+.ticket-qa-button {
+    min-height: 48px;
+    max-width: 100%;
+    padding: 8px 12px;
+    border: 2px solid var(--color-primary);
+    border-radius: 4px;
+    background: var(--color-white);
+    color: var(--color-primary);
+    font: inherit;
+    font-size: 14px;
+    line-height: 16px;
+    text-transform: uppercase;
+}
+
+.ticket-qa-edit {
+    width: 190px;
+}
+
+.ticket-qa-deadline {
+    width: 328px;
+    padding-inline: 5px;
+}
+
+.ticket-qa-accept,
+.ticket-qa-reject {
+    min-height: 36px;
+}
+
+.ticket-qa-accept {
+    min-width: 174px;
+    border-color: var(--color-primary);
+    background: var(--color-primary);
+    color: var(--color-white);
+}
+
+.ticket-qa-reject {
+    min-width: 190px;
+    border-color: var(--color-border);
+    color: var(--color-text);
+}
+
+.ticket-view--qa .ticket-view-deadline {
+    align-items: flex-end;
+}
+
+.ticket-view--qa .ticket-view-deadline p {
+    width: 253px;
+    max-width: 100%;
+    padding-bottom: 6px;
+}
+
+.ticket-view--qa #ticket-reservation-status {
+    display: grid;
+    min-height: 48px;
+    place-items: center;
+    margin-bottom: 0;
+    padding: 8px 12px;
+    border: 2px solid var(--color-border);
+    border-radius: 4px;
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+}

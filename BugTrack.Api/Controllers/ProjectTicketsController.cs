@@ -9,9 +9,36 @@ namespace BugTrack.Api.Controllers;
 
 [ApiController]
 [Authorize]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/projects/{projectId:guid}/tickets")]
 public sealed class ProjectTicketsController(ProjectTicketService tickets) : ControllerBase
 {
+    [HttpGet("{ticketId:guid}")]
+    public async Task<IActionResult> GetDetails(Guid projectId, Guid ticketId, CancellationToken ct)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var qaId))
+            return Unauthorized();
+
+        var ticket = await tickets.GetDetailsAsync(projectId, ticketId, qaId, ct);
+        return ticket is null ? NotFound(new { message = "Багтикет не найден." }) : Ok(ticket);
+    }
+
+    [HttpGet("{ticketId:guid}/attachments/{attachmentId:guid}")]
+    public async Task<IActionResult> GetAttachment(
+        Guid projectId, Guid ticketId, Guid attachmentId, [FromQuery] bool preview, CancellationToken ct)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var qaId))
+            return Unauthorized();
+
+        var file = await tickets.GetFileAsync(projectId, ticketId, attachmentId, qaId, ct);
+        if (file is null) return NotFound();
+
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return preview && TicketDetailsQuery.IsPreviewable(file.MimeType)
+            ? File(file.Content, file.MimeType)
+            : File(file.Content, "application/octet-stream", file.FileName);
+    }
+
     [HttpPost]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(ProjectTicketService.MaxRequestBytes)]

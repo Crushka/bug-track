@@ -85,7 +85,13 @@ main {
     background-color: var(--color-white);
     border-radius: 8px;
     border: 2px solid var(--color-border);
+    text-decoration: none;
     cursor: pointer;
+}
+
+.ticket:hover,
+.ticket:focus-visible {
+    border-color: var(--color-primary);
 }
 
 .ticket-name {

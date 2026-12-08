@@ -51,9 +51,10 @@ function renderTickets(selector, tickets, owner, emptyText) {
         return;
     }
 
-    const cards = tickets.slice(0, 3).map(({ name, description }) => {
-        const card = document.createElement("article");
+    const cards = tickets.slice(0, 3).map(({ id, name, description }) => {
+        const card = document.createElement("a");
         card.className = "ticket";
+        card.href = `../developer-ticket/index.html?ticketId=${encodeURIComponent(id)}`;
 
         const heading = document.createElement("div");
         const title = document.createElement("p");
