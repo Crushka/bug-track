@@ -4,6 +4,8 @@ using BugTrack.Api.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using BugTrack.Api.Authorization;
+using Microsoft.AspNetCore.Authorization;
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
@@ -27,6 +29,8 @@ builder.Services.AddScoped<ProjectService>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<TeamQueryService>();
 builder.Services.AddScoped<TeamMembershipService>();
+builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
+builder.Services.AddScoped<IAuthorizationHandler, AdminAuthorizationHandler>();
 
 builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -51,7 +55,13 @@ builder.Services
             return Task.CompletedTask;
         };
     });
-builder.Services.AddAuthorization();
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(AdminRequirement.PolicyName, policy => policy
+        .RequireAuthenticatedUser()
+        .AddRequirements(new AdminRequirement()));
+});
 
 var app = builder.Build();
 
@@ -59,6 +69,22 @@ using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     context.Database.Migrate();
+
+    if (app.Environment.IsDevelopment())
+    {
+        var adminLogin = app.Configuration["DevelopmentAdmin:Login"]?.Trim();
+        var adminName = app.Configuration["DevelopmentAdmin:Name"]?.Trim();
+        var adminPassword = app.Configuration["DevelopmentAdmin:Password"];
+
+        if (!string.IsNullOrWhiteSpace(adminLogin)
+            && !string.IsNullOrWhiteSpace(adminName)
+            && !string.IsNullOrWhiteSpace(adminPassword))
+        {
+            var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>();
+            DevelopmentDataSeeder.SeedAdmin(
+                context, passwordHasher, adminLogin, adminName, adminPassword);
+        }
+    }
 
     var testPassword = app.Configuration["LocalTestUserPassword"];
 

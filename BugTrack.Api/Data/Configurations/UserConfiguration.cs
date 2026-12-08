@@ -13,6 +13,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         
         builder.HasDiscriminator<string>("Discriminator")
             .HasValue<QA>(nameof(QA))
-            .HasValue<Developer>(nameof(Developer));
+            .HasValue<Developer>(nameof(Developer))
+            .HasValue<Admin>(nameof(Admin));
     }
 }

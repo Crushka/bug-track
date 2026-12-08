@@ -9,4 +9,8 @@ public abstract class User
     public required string Name { get; set; }
 
     public required string PasswordHash { get; set; }
+
+    public DateTime? DeactivatedAt { get; private set; }
+
+    public bool IsActive() => DeactivatedAt is null;
 }

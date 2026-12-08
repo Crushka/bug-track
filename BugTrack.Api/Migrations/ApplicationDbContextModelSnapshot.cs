@@ -408,6 +408,9 @@ namespace BugTrack.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("DeactivatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Discriminator")
                         .IsRequired()
                         .HasMaxLength(13)
@@ -461,6 +464,13 @@ namespace BugTrack.Api.Migrations
                     b.HasIndex("ReviewerId");
 
                     b.HasDiscriminator().HasValue("QAReview");
+                });
+
+            modelBuilder.Entity("BugTrack.Api.Entities.Admin", b =>
+                {
+                    b.HasBaseType("BugTrack.Api.Entities.User");
+
+                    b.HasDiscriminator().HasValue("Admin");
                 });
 
             modelBuilder.Entity("BugTrack.Api.Entities.Developer", b =>

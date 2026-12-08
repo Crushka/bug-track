@@ -24,7 +24,8 @@ public sealed class LoginService(
         var user = await db.Users.AsNoTracking()
             .SingleOrDefaultAsync(user => user.Login == login, cancellationToken);
         
-        if (user is null) return null;
+        if (user is null || !user.IsActive())
+            return null;
 
         try
         {
