@@ -107,4 +107,55 @@ public sealed class ProjectTicketsController(ProjectTicketService tickets, Ticke
             _ => throw new InvalidOperationException("Неизвестный результат создания тикета.")
         };
     }
+
+    [HttpPatch("{ticketId:guid}")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(ProjectTicketService.MaxRequestBytes)]
+    public async Task<IActionResult> Update(
+        Guid projectId, Guid ticketId, [FromForm] UpdateTicketRequest request, CancellationToken ct)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var qaId))
+            return Unauthorized();
+
+        if (request.Priority is < 1 or > 5)
+            return BadRequest(new { message = "Приоритет должен быть от 1 до 5." });
+
+        if (request.Deadline is not DateOnly deadline)
+            return BadRequest(new { message = "Укажите корректную дату дедлайна." });
+
+        var uploads = (request.Files ?? []).Select(file => new TicketUpload(
+            file.FileName, file.ContentType, file.Length, file.OpenReadStream)).ToArray();
+
+        var command = new UpdateTicketCommand(
+            request.Name,
+            request.Description,
+            (Priority)(request.Priority - 1),
+            deadline,
+            request.ReproSteps ?? [],
+            request.RemoveAttachmentIds ?? [],
+            uploads);
+
+        var result = await tickets.UpdateAsync(projectId, ticketId, qaId, command, ct);
+
+        return result.Status switch
+        {
+            UpdateTicketStatus.Updated => Ok(result.Ticket),
+            UpdateTicketStatus.ProjectNotFound =>
+                NotFound(new { message = "Проект не найден." }),
+            UpdateTicketStatus.TicketNotFound =>
+                NotFound(new { message = "Багтикет не найден." }),
+            UpdateTicketStatus.Forbidden => Forbid(),
+            UpdateTicketStatus.InvalidInput =>
+                BadRequest(new { message = "Заполните название и описание тикета." }),
+            UpdateTicketStatus.InvalidDeadline =>
+                BadRequest(new { message = "Дата дедлайна не может быть в прошлом." }),
+            UpdateTicketStatus.InvalidSteps =>
+                BadRequest(new { message = "Добавьте хотя бы один шаг длиной до 120 символов." }),
+            UpdateTicketStatus.InvalidAttachments =>
+                BadRequest(new { message = "Можно прикреплять изображения и файлы .txt." }),
+            UpdateTicketStatus.InvalidAttachmentRemoval =>
+                BadRequest(new { message = "Некорректный список удаляемых вложений." }),
+            _ => throw new InvalidOperationException("Неизвестный результат обновления тикета.")
+        };
+    }
 }
