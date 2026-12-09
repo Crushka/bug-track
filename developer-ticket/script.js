@@ -11,6 +11,30 @@ const ticketReserveButton = document.querySelector("#reserve-ticket");
 const ticketReleaseButton = document.querySelector("#release-ticket");
 const ticketReservationStatus = document.querySelector("#ticket-reservation-status");
 const ticketChipIcon = document.querySelector("#ticket-chip-icon");
+const ticketEditButton = document.querySelector("#ticket-edit-button");
+const ticketEditDialog = document.querySelector("#ticket-edit-dialog");
+const ticketEditForm = document.querySelector("#ticket-edit-form");
+const ticketEditSteps = document.querySelector("#ticket-edit-step-list");
+const ticketEditAddStep = document.querySelector("#ticket-edit-add-step");
+const ticketEditStepTemplate = document.querySelector("#ticket-edit-step-template");
+const ticketEditFileList = document.querySelector("#ticket-edit-file-list");
+const ticketEditFileInput = document.querySelector("#ticket-edit-file-input");
+const ticketEditAddFiles = document.querySelector("#ticket-edit-add-files");
+const ticketEditFileTemplate = document.querySelector("#ticket-edit-file-template");
+const ticketEditFileFeedback = document.querySelector("#ticket-edit-file-feedback");
+const attachmentsByEditRow = new WeakMap();
+const localAttachmentUrls = [];
+const ticketEditPreview = document.querySelector("#ticket-edit-preview");
+const ticketEditError = document.querySelector("#ticket-edit-error");
+const solutionSection = document.querySelector(".ticket-view-solution");
+const solutionHeading = document.querySelector("#ticket-solution-heading");
+const solutionButton = document.querySelector("#ticket-solution-submit");
+const solutionDialog = document.querySelector("#ticket-solution-dialog");
+const solutionForm = document.querySelector("#ticket-solution-form");
+const solutionUrl = document.querySelector("#ticket-solution-url");
+const solutionFeedback = document.querySelector("#ticket-solution-feedback");
+const solutionReasonToggle = document.querySelector("#ticket-solution-reason-toggle");
+const solutionReason = document.querySelector("#ticket-solution-reason");
 const reviewActions = document.querySelector("#ticket-review-actions");
 const reviewAccept = document.querySelector("#ticket-review-accept");
 const reviewReject = document.querySelector("#ticket-review-reject");
@@ -32,6 +56,9 @@ const deadlineCustomForm = document.querySelector("#ticket-deadline-custom-form"
 const deadlineCustomDate = document.querySelector("#ticket-deadline-custom-date");
 let reviewUrl = null;
 let reviewPending = false;
+let solutionPending = false;
+let ticketEditValues = null;
+let serverTicketDeadline = "";
 let qaDeadlineProposal = null;
 let deadlineDecisionPending = false;
 const ticketDeadlineFormat = new Intl.DateTimeFormat("ru-RU", {
@@ -66,58 +93,131 @@ function renderTicketState({ reservedByMe, canReserve, canRelease, assigneeName 
     }
 }
 
-function renderTicketAttachments(attachments, baseUrl, images, files) {
+function renderTicketAttachments(attachments) {
+    const images = document.querySelector("#ticket-images");
+    const files = document.querySelector("#ticket-files");
+    document.querySelector("#ticket-attachments-empty").hidden = attachments.length > 0;
     images.replaceChildren();
     files.replaceChildren();
+    localAttachmentUrls.forEach(url => URL.revokeObjectURL(url));
+    localAttachmentUrls.length = 0;
 
-    for (const attachment of attachments) {
+    for (const { id, fileName, canPreview, file } of attachments) {
         const item = document.createElement("li");
         const link = document.createElement("a");
-        const fileUrl = `${baseUrl}/attachments/${encodeURIComponent(attachment.id)}`;
+        const fileUrl = file ? URL.createObjectURL(file) : `${ticketViewUrl}/attachments/${encodeURIComponent(id)}`;
+        if (file) localAttachmentUrls.push(fileUrl);
         link.href = fileUrl;
-        link.download = attachment.fileName;
+        link.download = fileName;
         item.append(link);
 
-        if (attachment.canPreview) {
+        if (canPreview) {
             const image = document.createElement("img");
-            image.src = `${fileUrl}?preview=true`;
-            image.alt = attachment.fileName;
+            image.src = file ? fileUrl : `${fileUrl}?preview=true`;
+            image.alt = fileName;
             image.loading = "lazy";
             link.append(image);
             images.append(item);
         } else {
-            link.append(ticketChipIcon.content.cloneNode(true), attachment.fileName);
+            link.append(ticketChipIcon.content.cloneNode(true), fileName);
             files.append(item);
         }
     }
 }
 
-function renderTicketSolution(status, solution) {
-    const details = document.querySelector("#ticket-solution-details");
-    const summary = document.querySelector("#ticket-solution-status");
-    details.hidden = !solution;
-    if (!solution) {
-        summary.textContent = "Решение ещё не прикреплено.";
+function renderTicketSolution(ticket, solution) {
+    const canSubmit = !ticketViewProjectId && ticket.reservedByMe
+        && ["Reserved", "LeadReview", "QAReview"].includes(ticket.status);
+    solutionSection.hidden = !solution && !canSubmit;
+    solutionHeading.hidden = !solution;
+    solutionButton.hidden = !canSubmit;
+    solutionButton.textContent = solution ? "Прикрепить другое решение" : "Прикрепить решение";
+    solutionButton.classList.toggle("ticket-qa-accept", !solution);
+    solutionButton.classList.toggle("ticket-qa-reject", Boolean(solution));
+
+    const link = document.querySelector("#ticket-solution-link");
+    const commitUrl = URL.canParse(solution?.commitUrl) ? new URL(solution.commitUrl) : null;
+    link.hidden = !commitUrl || !["http:", "https:"].includes(commitUrl.protocol);
+    if (link.hidden) {
+        link.removeAttribute("href");
+    } else {
+        link.href = commitUrl.href;
+        link.textContent = solution.commitUrl;
+    }
+
+    const rejectedByQa = solution?.qaReview?.decision === "Rejected";
+    const rejectedByLead = solution?.leadReview?.decision === "Rejected";
+    const states = {
+        LeadReview: ["pending", "В ожидании принятия решения от капитана команды"],
+        QAReview: ["pending", "В ожидании принятия решения от тестировщика"],
+        Closed: ["accepted", "Решение принято"],
+    };
+    let [state, label] = states[ticket.status] ?? ["", "Решение прикреплено"];
+    let reason = "";
+    if (!state && rejectedByQa) {
+        [state, label, reason] = ["rejected", "Решение отклонено тестировщиком", solution.qaReview.reason];
+    } else if (!state && rejectedByLead) {
+        [state, label, reason] = ["rejected", "Решение отклонено капитаном команды", solution.leadReview.reason];
+    }
+
+    document.querySelector("#ticket-solution-result").hidden = !solution;
+    const status = document.querySelector("#ticket-solution-status");
+    status.dataset.state = state;
+    status.textContent = solution ? label : "";
+    solutionReason.textContent = reason ?? "";
+    solutionReason.hidden = true;
+    solutionReasonToggle.hidden = !reason?.trim();
+    solutionReasonToggle.setAttribute("aria-expanded", "false");
+}
+
+async function submitTicketSolution(event) {
+    event.preventDefault();
+    if (solutionPending || solutionButton.hidden || !ticketViewUrl) return;
+
+    const commitUrl = solutionUrl.value.trim();
+    const parsedUrl = URL.canParse(commitUrl) ? new URL(commitUrl) : null;
+    if (!parsedUrl || !["http:", "https:"].includes(parsedUrl.protocol)) {
+        solutionFeedback.textContent = "Введите ссылку, начинающуюся с http:// или https://.";
+        solutionUrl.focus();
         return;
     }
 
-    const rejectedReview = [solution.qaReview, solution.leadReview].find(review => review?.decision === "Rejected");
-    const statusLabels = {
-        LeadReview: "Ожидает проверки капитаном.",
-        QAReview: "Ожидает проверки тестировщиком.",
-        Closed: "Решение принято, тикет закрыт.",
-    };
-    summary.textContent = statusLabels[status] ?? (rejectedReview ? "Решение отклонено." : "Решение прикреплено.");
-    if (rejectedReview?.reason) summary.textContent += `\nПричина отклонения — ${rejectedReview.reason}`;
+    solutionPending = true;
+    const controls = solutionForm.querySelectorAll("button, input");
+    controls.forEach(control => { control.disabled = true; });
+    solutionFeedback.textContent = "Отправляем решение…";
 
-    const link = document.querySelector("#ticket-solution-link");
-    const commitUrl = URL.canParse(solution.commitUrl) ? new URL(solution.commitUrl) : null;
-    link.hidden = !commitUrl || !["http:", "https:"].includes(commitUrl.protocol);
-    if (!link.hidden) link.href = commitUrl.href;
-    document.querySelector("#ticket-solution-description").textContent = solution.description;
+    try {
+        const response = await fetch(`${ticketViewUrl}/fixes`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ commitUrl }),
+        });
+        if (response.status === 401) {
+            window.location.replace("/workspace");
+            return;
+        }
+        if (!response.ok) {
+            const error = await response.json().catch(() => null);
+            if ([403, 404, 409].includes(response.status)) await loadDeveloperTicket();
+            solutionFeedback.textContent = error?.message ?? "Не удалось прикрепить решение.";
+            return;
+        }
 
-    renderTicketAttachments(solution.attachments ?? [], `${ticketViewUrl}/fixes`,
-        document.querySelector("#ticket-solution-images"), document.querySelector("#ticket-solution-files"));
+        solutionDialog.close();
+        if (await loadDeveloperTicket()) {
+            solutionHeading.focus();
+        } else {
+            ticketLoadStatus.textContent = "Решение отправлено. Обновите страницу, чтобы увидеть новый статус.";
+        }
+    } catch (error) {
+        solutionFeedback.textContent = "Не удалось прикрепить решение. Попробуйте ещё раз.";
+        console.error("Не удалось прикрепить решение", error);
+    } finally {
+        solutionPending = false;
+        controls.forEach(control => { control.disabled = false; });
+        if (solutionDialog.open) solutionUrl.focus();
+    }
 }
 
 async function updateTicketActions(ticket, solution) {
@@ -134,6 +234,7 @@ async function updateTicketActions(ticket, solution) {
     if (!canAct) return;
 
     if (isQa) {
+        ticketEditButton.disabled = false;
         qaDeadlineProposal = ticket.pendingDeadlineProposal;
         viewDeadlineProposal.disabled = false;
     }
@@ -147,6 +248,8 @@ async function updateTicketActions(ticket, solution) {
 async function loadDeveloperTicket() {
     reviewUrl = null;
     reviewActions.hidden = true;
+    solutionButton.hidden = true;
+    ticketEditButton.disabled = true;
     qaDeadlineProposal = null;
     viewDeadlineProposal.disabled = true;
     if (!ticketViewUrl) {
@@ -169,30 +272,16 @@ async function loadDeveloperTicket() {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
         const ticket = await response.json();
-        document.querySelector("#ticket-name").textContent = ticket.name;
-        document.title = `${ticket.name} — BugTrack`;
-        document.querySelector("#ticket-priority").textContent = `Приоритет ${ticket.priority}`;
-        document.querySelector("#ticket-description").textContent = ticket.description;
+        ticketEditValues = ticket;
+        serverTicketDeadline = ticket.deadline;
+        ticketEditPreview.textContent = "";
+        renderTicketFields(ticket);
 
-        const steps = document.querySelector("#ticket-steps");
-        steps.replaceChildren();
-        for (const step of ticket.reproSteps) {
-            const item = document.createElement("li");
-            item.append(ticketChipIcon.content.cloneNode(true), step);
-            steps.append(item);
-        }
-
-        document.querySelector("#ticket-attachments-empty").hidden = ticket.attachments.length > 0;
-        renderTicketAttachments(ticket.attachments, ticketViewUrl,
-            document.querySelector("#ticket-images"), document.querySelector("#ticket-files"));
-        const deadline = document.querySelector("#ticket-deadline");
-        deadline.dateTime = ticket.deadline;
-        deadline.textContent = ticketDeadlineFormat.format(new Date(ticket.deadline));
-
+        renderTicketAttachments(ticket.attachments);
         renderTicketState(ticket);
         void renderCaptainDeadlineProposal(ticket);
         const solution = ticket.fixSubmissions?.[0];
-        renderTicketSolution(ticket.status, solution);
+        renderTicketSolution(ticket, solution);
         ticketLoadStatus.hidden = true;
         ticketDetails.hidden = false;
         try {
@@ -208,6 +297,143 @@ async function loadDeveloperTicket() {
         return false;
     }
 }
+
+function renderTicketFields({ name, description, priority, deadline, reproSteps }) {
+    document.querySelector("#ticket-name").textContent = name;
+    document.title = `${name} — BugTrack`;
+    document.querySelector("#ticket-priority").textContent = `Приоритет ${priority}`;
+    document.querySelector("#ticket-description").textContent = description;
+
+    const steps = document.querySelector("#ticket-steps");
+    steps.replaceChildren();
+    for (const step of reproSteps) {
+        const item = document.createElement("li");
+        item.append(ticketChipIcon.content.cloneNode(true), step);
+        steps.append(item);
+    }
+
+    const deadlineLabel = document.querySelector("#ticket-deadline");
+    deadlineLabel.dateTime = deadline;
+    deadlineLabel.textContent = ticketDeadlineFormat.format(new Date(deadline));
+}
+
+function appendTicketEditStep(value = "") {
+    const step = ticketEditStepTemplate.content.firstElementChild.cloneNode(true);
+    const input = step.querySelector("input");
+    input.value = value;
+    step.querySelector("button").addEventListener("click", () => {
+        const nextStep = step.nextElementSibling ?? step.previousElementSibling;
+        step.remove();
+        (nextStep?.querySelector("input") ?? ticketEditAddStep).focus();
+        ticketEditError.textContent = "";
+    });
+    ticketEditSteps.append(step);
+    return input;
+}
+
+function appendTicketEditAttachment(attachment) {
+    const row = ticketEditFileTemplate.content.firstElementChild.cloneNode(true);
+    row.querySelector("span").textContent = attachment.fileName;
+
+    const removeButton = row.querySelector("button");
+    removeButton.setAttribute("aria-label", `Удалить файл ${attachment.fileName}`);
+    removeButton.addEventListener("click", () => {
+        const nextRow = row.nextElementSibling ?? row.previousElementSibling;
+        const nextButton = nextRow?.querySelector("button") ?? ticketEditAddFiles;
+        row.remove();
+        nextButton.focus();
+    });
+
+    attachmentsByEditRow.set(row, attachment);
+    ticketEditFileList.append(row);
+}
+
+ticketEditButton.addEventListener("click", () => {
+    if (ticketEditButton.disabled || !ticketEditValues) return;
+
+    const { name, description, priority, deadline } = ticketEditForm.elements;
+    name.value = ticketEditValues.name;
+    description.value = ticketEditValues.description;
+    priority.value = ticketEditValues.priority;
+    deadline.value = ticketEditValues.deadline;
+    const today = new Date().toISOString().slice(0, 10);
+    deadline.min = serverTicketDeadline < today ? serverTicketDeadline : today;
+    ticketEditSteps.replaceChildren();
+    ticketEditValues.reproSteps.forEach(appendTicketEditStep);
+    ticketEditFileList.replaceChildren();
+    ticketEditValues.attachments.forEach(appendTicketEditAttachment);
+    ticketEditFileFeedback.textContent = "";
+    ticketEditError.textContent = "";
+    ticketEditDialog.showModal();
+});
+
+ticketEditDialog.addEventListener("close", () => {
+    if (ticketEditDialog.open) return;
+    ticketEditFileList.replaceChildren();
+    ticketEditFileInput.value = "";
+});
+
+ticketEditAddFiles.addEventListener("click", () => ticketEditFileInput.click());
+ticketEditFileInput.addEventListener("change", () => {
+    let hasUnsupportedFiles = false;
+    for (const file of ticketEditFileInput.files) {
+        if (!file.type.startsWith("image/") && !/\.txt$/i.test(file.name)) {
+            hasUnsupportedFiles = true;
+            continue;
+        }
+
+        const canPreview = /^image\/(png|jpeg|gif|webp|avif|bmp)$/i.test(file.type);
+        appendTicketEditAttachment({ fileName: file.name, canPreview, file });
+    }
+    ticketEditFileFeedback.textContent = hasUnsupportedFiles
+        ? "Можно прикреплять только изображения и файлы .txt."
+        : "";
+    ticketEditFileInput.value = "";
+});
+
+document.querySelector("#ticket-edit-cancel").addEventListener("click", () => ticketEditDialog.close());
+ticketEditAddStep.addEventListener("click", () => {
+    ticketEditError.textContent = "";
+    appendTicketEditStep().focus();
+});
+ticketEditForm.addEventListener("input", () => { ticketEditError.textContent = ""; });
+ticketEditForm.addEventListener("submit", event => {
+    event.preventDefault();
+    if (ticketEditButton.disabled) return;
+
+    const { name, description, priority, deadline } = ticketEditForm.elements;
+    const stepInputs = Array.from(ticketEditSteps.querySelectorAll("input"));
+    const emptyField = [name, description, ...stepInputs].find(input => !input.value.trim());
+    if (emptyField) {
+        ticketEditError.textContent = "Заполните название, описание и каждый шаг воспроизведения.";
+        emptyField.focus();
+        return;
+    }
+    if (!stepInputs.length) {
+        ticketEditError.textContent = "Добавьте хотя бы один шаг воспроизведения.";
+        ticketEditAddStep.focus();
+        return;
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    if (deadline.value !== serverTicketDeadline && deadline.value < today) {
+        ticketEditError.textContent = "Выберите дедлайн не раньше сегодняшнего дня.";
+        deadline.focus();
+        return;
+    }
+
+    ticketEditValues = {
+        name: name.value.trim(),
+        description: description.value.trim(),
+        priority: Number(priority.value),
+        deadline: deadline.value,
+        reproSteps: stepInputs.map(input => input.value.trim()),
+        attachments: Array.from(ticketEditFileList.children, row => attachmentsByEditRow.get(row)),
+    };
+    renderTicketFields(ticketEditValues);
+    renderTicketAttachments(ticketEditValues.attachments);
+    ticketEditDialog.close();
+    ticketEditPreview.textContent = "Предпросмотр правок. При обновлении страницы вернутся данные сервера.";
+});
 
 function showDeadlineDecisionFeedback(message = "") {
     deadlineDecisionFeedback.hidden = !message;
@@ -356,7 +582,7 @@ async function submitTicketReview(accepted) {
         reviewStatus.textContent = reloaded
             ? "Результат проверки сохранён."
             : "Результат сохранён. Обновите страницу, чтобы увидеть новый статус.";
-        document.querySelector("#ticket-solution-heading").focus();
+        solutionHeading.focus();
     } catch (error) {
         feedback.textContent = "Не удалось сохранить результат проверки. Попробуйте ещё раз.";
         console.error("Не удалось сохранить результат проверки", error);
@@ -383,6 +609,7 @@ async function changeTicketReservation(shouldReserve) {
         }
         if (response.status === 409 || response.status === 404) {
             renderTicketState({ canReserve: false });
+            solutionButton.hidden = true;
             ticketReservationStatus.textContent = response.status === 404
                 ? "Багтикет больше недоступен."
                 : shouldReserve
@@ -392,12 +619,15 @@ async function changeTicketReservation(shouldReserve) {
         }
         if (response.status === 403 && !shouldReserve) {
             renderTicketState({ canReserve: false });
+            solutionButton.hidden = true;
             ticketReservationStatus.textContent = "Снять резервацию может только разработчик, за которым закреплён баг.";
             return;
         }
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
-        renderTicketState({ reservedByMe: shouldReserve, canReserve: !shouldReserve, canRelease: shouldReserve });
+        if (!await loadDeveloperTicket()) {
+            renderTicketState({ reservedByMe: shouldReserve, canReserve: !shouldReserve, canRelease: shouldReserve });
+        }
         (shouldReserve ? ticketReleaseButton : ticketReserveButton)?.focus();
     } catch (error) {
         ticketReservationStatus.textContent = shouldReserve
@@ -410,6 +640,23 @@ async function changeTicketReservation(shouldReserve) {
 
 ticketReserveButton.addEventListener("click", () => changeTicketReservation(true));
 ticketReleaseButton?.addEventListener("click", () => changeTicketReservation(false));
+
+solutionButton.addEventListener("click", () => {
+    if (solutionPending) return;
+    solutionForm.reset();
+    solutionFeedback.textContent = "";
+    solutionDialog.showModal();
+});
+document.querySelector("#ticket-solution-cancel").addEventListener("click", () => solutionDialog.close());
+solutionDialog.addEventListener("cancel", event => {
+    if (solutionPending) event.preventDefault();
+});
+solutionForm.addEventListener("submit", submitTicketSolution);
+solutionReasonToggle.addEventListener("click", () => {
+    const expanded = solutionReason.hidden;
+    solutionReason.hidden = !expanded;
+    solutionReasonToggle.setAttribute("aria-expanded", String(expanded));
+});
 
 reviewAccept.addEventListener("click", () => submitTicketReview(true));
 reviewReject.addEventListener("click", () => {

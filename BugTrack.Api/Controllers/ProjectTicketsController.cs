@@ -67,6 +67,8 @@ public sealed class ProjectTicketsController(ProjectTicketService tickets, Ticke
                 BadRequest(new { message = "При отклонении укажите корректный новый дедлайн не в прошлом." }),
             ReviewFixStatus.InvalidState =>
                 Conflict(new { message = "Тикет не ожидает проверки тестировщика." }),
+            ReviewFixStatus.Superseded =>
+                Conflict(new { message = "Разработчик уже прислал другое решение. Проверьте новую ссылку." }),
             ReviewFixStatus.AlreadyReviewed =>
                 Conflict(new { message = "Этот фикс уже проверен тестировщиком." }),
             _ => throw new InvalidOperationException()

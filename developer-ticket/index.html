@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Багтикет — BugTrack</title>
     <link rel="stylesheet" href="../main-style.css">
-    <link rel="stylesheet" href="style.css?v=deadline-proposal-reason">
+    <link rel="stylesheet" href="style.css?v=ticket-edit-files">
 </head>
 <body class="app-page developer-ticket-page">
     <header class="app-header">
@@ -30,7 +30,7 @@
         <div class="ticket-view-heading">
             <h1 id="ticket-name">Багтикет</h1>
             <div class="ticket-view-heading-actions">
-                <button class="ticket-qa-button ticket-qa-edit" type="button" data-qa-only disabled>Отредактировать</button>
+                <button class="ticket-qa-button ticket-qa-edit" id="ticket-edit-button" type="button" aria-haspopup="dialog" aria-controls="ticket-edit-dialog" data-qa-only disabled>Отредактировать</button>
                 <a class="ticket-view-back" href="../main-page-develop/index.html">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                         <path d="M13.0285 5.25L6.27848 12L13.0285 18.75L11.4375 20.341L3.0965 12L11.4375 3.65901L13.0285 5.25ZM4.5 10.875H20.4375V13.125H4.5V10.875Z" fill="currentColor"/>
@@ -40,6 +40,7 @@
             </div>
         </div>
         <p id="ticket-load-status" role="status">Загружаем багтикет…</p>
+        <p id="ticket-edit-preview" role="status"></p>
 
         <div class="ticket-view-details" id="ticket-details" hidden>
             <p class="ticket-view-priority" id="ticket-priority"></p>
@@ -53,14 +54,16 @@
                 <ul class="ticket-view-chips ticket-view-downloads" id="ticket-files" aria-label="Файлы для скачивания"></ul>
             </section>
 
-            <section class="ticket-view-solution" aria-labelledby="ticket-solution-heading">
-                <h2 id="ticket-solution-heading" tabindex="-1">Решение тикета</h2>
-                <p id="ticket-solution-status" class="ticket-view-solution-status"></p>
-                <div id="ticket-solution-details" hidden>
-                    <a id="ticket-solution-link" hidden>Открыть коммит</a>
-                    <p id="ticket-solution-description"></p>
-                    <ul class="ticket-view-images" id="ticket-solution-images" aria-label="Изображения к решению"></ul>
-                    <ul class="ticket-view-chips ticket-view-downloads" id="ticket-solution-files" aria-label="Файлы к решению"></ul>
+            <section class="ticket-view-solution" aria-labelledby="ticket-solution-heading" hidden>
+                <h2 id="ticket-solution-heading" tabindex="-1" hidden>Решение тикета</h2>
+                <a id="ticket-solution-link" target="_blank" rel="noopener" hidden></a>
+                <button class="ticket-qa-button ticket-qa-accept" id="ticket-solution-submit" type="button" aria-haspopup="dialog" aria-controls="ticket-solution-dialog" hidden>Прикрепить решение</button>
+                <div class="ticket-view-solution-result" id="ticket-solution-result" hidden>
+                    <p id="ticket-solution-status" class="ticket-view-solution-status" role="status"></p>
+                    <button id="ticket-solution-reason-toggle" type="button" aria-expanded="false" aria-controls="ticket-solution-reason" hidden>
+                        Причина <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path fill="currentColor" d="M3 3h8a2 2 0 0 1 1.73 3l-4 6a2 2 0 0 1-3.46 0l-4-6A2 2 0 0 1 3 3Z"/></svg>
+                    </button>
+                    <p id="ticket-solution-reason" hidden></p>
                 </div>
                 <div class="ticket-view-solution-actions" id="ticket-review-actions" hidden>
                     <button class="ticket-qa-button ticket-qa-accept" id="ticket-review-accept" type="button">Принять решение</button>
@@ -77,7 +80,7 @@
                         <button class="ticket-qa-button" id="propose-deadline-button" type="button" aria-describedby="deadline-appeal-attempts" aria-haspopup="dialog" aria-controls="propose-deadline-dialog" disabled>Обжаловать дедлайн</button>
                     </div>
                     <p class="ticket-review-feedback" id="ticket-deadline-proposal-status" role="status" hidden></p>
-                    <button class="ticket-qa-button ticket-qa-deadline" id="view-ticket-deadline-proposal" type="button" aria-haspopup="dialog" aria-controls="ticket-deadline-proposal-dialog" data-qa-only disabled>Посмотреть предложения к дедлайну</button>
+                    <button class="ticket-qa-button ticket-qa-deadline button" id="view-ticket-deadline-proposal" type="button" aria-haspopup="dialog" aria-controls="ticket-deadline-proposal-dialog" data-qa-only disabled>Посмотреть предложение по дедлайну</button>
                     <p class="ticket-review-feedback" id="ticket-deadline-decision-result" role="status" data-qa-only hidden></p>
                 </div>
                 <div class="ticket-view-reservation">
@@ -88,6 +91,82 @@
             </footer>
         </div>
     </main>
+
+    <dialog class="ticket-review-dialog ticket-edit-dialog" id="ticket-edit-dialog" aria-labelledby="ticket-edit-title" aria-describedby="ticket-edit-note">
+        <form id="ticket-edit-form">
+            <h2 id="ticket-edit-title">Редактирование багтикета</h2>
+            <p id="ticket-edit-note">Правки будут видны в карточке до обновления страницы.</p>
+            <div class="ticket-review-field">
+                <label for="ticket-edit-name">Название тикета</label>
+                <input id="ticket-edit-name" name="name" type="text" maxlength="120" required autofocus>
+            </div>
+            <div class="ticket-review-field">
+                <label for="ticket-edit-description">Описание бага</label>
+                <textarea id="ticket-edit-description" name="description" maxlength="2000" rows="4" required></textarea>
+            </div>
+            <fieldset class="ticket-review-field ticket-edit-group">
+                <legend>Шаги воспроизведения</legend>
+                <ol id="ticket-edit-step-list"></ol>
+                <button class="ticket-qa-button ticket-edit-add" id="ticket-edit-add-step" type="button">Добавить шаг</button>
+            </fieldset>
+            <div class="ticket-edit-options">
+                <div class="ticket-review-field">
+                    <label for="ticket-edit-priority">Приоритет</label>
+                    <select id="ticket-edit-priority" name="priority" required>
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                        <option value="4">4</option>
+                        <option value="5">5</option>
+                    </select>
+                </div>
+                <div class="ticket-review-field">
+                    <label for="ticket-edit-deadline">Дедлайн</label>
+                    <input id="ticket-edit-deadline" name="deadline" type="date" required>
+                </div>
+            </div>
+            <fieldset class="ticket-review-field ticket-edit-group">
+                <legend>Прикреплённые файлы</legend>
+                <ul id="ticket-edit-file-list"></ul>
+                <input id="ticket-edit-file-input" type="file" accept="image/*,.txt" multiple hidden>
+                <button class="ticket-qa-button ticket-edit-add" id="ticket-edit-add-files" type="button">Приложить файлы</button>
+                <p id="ticket-edit-file-feedback" role="status"></p>
+            </fieldset>
+            <p id="ticket-edit-error" role="alert"></p>
+            <div class="ticket-view-solution-actions">
+                <button class="ticket-qa-button ticket-qa-reject" id="ticket-edit-cancel" type="button">Отмена</button>
+                <button class="ticket-qa-button ticket-qa-accept" type="submit">Применить</button>
+            </div>
+        </form>
+    </dialog>
+
+    <template id="ticket-edit-step-template">
+        <li>
+            <div class="ticket-edit-item">
+                <input name="reproSteps" type="text" aria-label="Шаг воспроизведения" maxlength="120" required>
+                <button type="button" aria-label="Удалить шаг">×</button>
+            </div>
+        </li>
+    </template>
+
+    <template id="ticket-edit-file-template">
+        <li class="ticket-edit-item">
+            <span></span>
+            <button type="button">×</button>
+        </li>
+    </template>
+
+    <dialog class="ticket-review-dialog ticket-solution-dialog" id="ticket-solution-dialog" aria-labelledby="ticket-solution-title">
+        <form id="ticket-solution-form">
+            <h2 id="ticket-solution-title">Прикрепите решение</h2>
+            <input id="ticket-solution-url" type="url" name="commitUrl" aria-label="Ссылка на решение" placeholder="Вставьте ссылку на решение" maxlength="500" required autofocus>
+            <p class="ticket-review-feedback" id="ticket-solution-feedback" role="status"></p>
+            <div class="ticket-view-solution-actions">
+                <button class="ticket-qa-button ticket-qa-reject" id="ticket-solution-cancel" type="button">Назад</button>
+                <button class="ticket-qa-button ticket-qa-accept" type="submit">Прикрепить решение</button>
+            </div>
+        </form>
+    </dialog>
 
     <dialog class="ticket-review-dialog" id="ticket-reject-dialog" aria-labelledby="ticket-reject-title">
         <form id="ticket-reject-form">
@@ -169,6 +248,6 @@
     </template>
 
     <script src="../main_script.js"></script>
-    <script src="script.js?v=deadline-proposal-reason"></script>
+    <script src="script.js?v=ticket-edit-files"></script>
 </body>
 </html>

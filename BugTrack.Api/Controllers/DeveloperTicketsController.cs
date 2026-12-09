@@ -90,7 +90,7 @@ public sealed class DeveloperTicketsController(
             SubmitFixStatus.InvalidInput =>
                 BadRequest(new { message = "Укажите корректную ссылку на коммит." }),
             SubmitFixStatus.InvalidState =>
-                Conflict(new { message = "Багтикет уже на проверке или закрыт." }),
+                Conflict(new { message = "По этому багтикету сейчас нельзя отправить решение." }),
             _ => throw new InvalidOperationException()
         };
     }
@@ -114,6 +114,8 @@ public sealed class DeveloperTicketsController(
                 BadRequest(new { message = "При отклонении укажите причину. Максимальная длина — 2000 символов." }),
             ReviewFixStatus.InvalidState =>
                 Conflict(new { message = "Тикет не ожидает проверки капитана." }),
+            ReviewFixStatus.Superseded =>
+                Conflict(new { message = "Разработчик уже прислал другое решение. Проверьте новую ссылку." }),
             ReviewFixStatus.AlreadyReviewed =>
                 Conflict(new { message = "Этот фикс уже проверен капитаном." }),
             _ => throw new InvalidOperationException()

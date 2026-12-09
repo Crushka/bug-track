@@ -27,6 +27,7 @@ public enum ReviewFixStatus
     InvalidInput,
     InvalidDeadline,
     InvalidState,
+    Superseded,
     AlreadyReviewed
 }
 
@@ -69,13 +70,8 @@ public sealed class TicketFixService(ApplicationDbContext db)
         if (activeReservation is null || activeReservation.AssigneeId != developerId)
             return new(SubmitFixStatus.Forbidden);
 
-        if (ticket.Status != TicketStatus.Reserved)
+        if (ticket.Status is not (TicketStatus.Reserved or TicketStatus.LeadReview or TicketStatus.QAReview))
             return new(SubmitFixStatus.InvalidState);
-
-        var developerName = await db.Developers
-            .Where(d => d.Id == developerId)
-            .Select(d => d.Name)
-            .SingleAsync(ct);
 
         var isLeader = team.LeaderId == developerId;
         var nextStatus = isLeader ? TicketStatus.QAReview : TicketStatus.LeadReview;
@@ -90,25 +86,9 @@ public sealed class TicketFixService(ApplicationDbContext db)
         db.FixSubmissions.Add(submission);
         ticket.Status = nextStatus;
 
-        if (isLeader)
-        {
-            if (ticket.Project.TesterId is Guid testerId)
-            {
-                db.Notifications.Add(NotificationService.Create(
-                    testerId,
-                    NotificationType.Team,
-                    $"Капитан {developerName} отправил фикс по тикету «{ticket.Name}» на проверку.",
-                    ticket.Id));
-            }
-        }
-        else
-        {
-            db.Notifications.Add(NotificationService.Create(
-                team.LeaderId,
-                NotificationType.Team,
-                $"Разработчик {developerName} отправил фикс по тикету «{ticket.Name}» на проверку.",
-                ticket.Id));
-        }
+        var reviewerId = isLeader ? ticket.Project.TesterId : team.LeaderId;
+        if (reviewerId is Guid recipientId)
+            db.Notifications.Add(NotificationService.CreateSolutionSubmitted(recipientId, ticket.Id));
 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -156,6 +136,9 @@ public sealed class TicketFixService(ApplicationDbContext db)
         if (submission is null)
             return ReviewFixStatus.NotFound;
 
+        if (submission.Id != await GetLatestSubmissionIdAsync(ticketId, ct))
+            return ReviewFixStatus.Superseded;
+
         if (submission.Reviews.OfType<LeadReview>().Any())
             return ReviewFixStatus.AlreadyReviewed;
 
@@ -181,11 +164,7 @@ public sealed class TicketFixService(ApplicationDbContext db)
 
             if (ticket.Project.TesterId is Guid testerId)
             {
-                db.Notifications.Add(NotificationService.Create(
-                    testerId,
-                    NotificationType.Team,
-                    $"Фикс по тикету «{ticket.Name}» прошёл проверку капитана и ожидает тестирования.",
-                    ticket.Id));
+                db.Notifications.Add(NotificationService.CreateSolutionSubmitted(testerId, ticket.Id));
             }
         }
         else
@@ -262,6 +241,9 @@ public sealed class TicketFixService(ApplicationDbContext db)
         if (submission is null)
             return ReviewFixStatus.NotFound;
 
+        if (submission.Id != await GetLatestSubmissionIdAsync(ticketId, ct))
+            return ReviewFixStatus.Superseded;
+
         if (submission.Reviews.OfType<QAReview>().Any())
             return ReviewFixStatus.AlreadyReviewed;
 
@@ -306,6 +288,14 @@ public sealed class TicketFixService(ApplicationDbContext db)
 
         return ReviewFixStatus.Reviewed;
     }
+
+    private Task<Guid> GetLatestSubmissionIdAsync(Guid ticketId, CancellationToken ct) =>
+        db.FixSubmissions
+            .Where(submission => submission.TicketId == ticketId)
+            .OrderByDescending(submission => submission.SubmittedAt)
+            .ThenByDescending(submission => submission.Id)
+            .Select(submission => submission.Id)
+            .FirstAsync(ct);
 
     private static DateTime NormalizeToUtc(DateTime dt) => dt.Kind switch
     {
