@@ -100,6 +100,8 @@ public sealed class ProjectTicketsController(ProjectTicketService tickets, Ticke
             CreateTicketStatus.Forbidden => Forbid(),
             CreateTicketStatus.InvalidSteps =>
                 BadRequest(new { message = "Добавьте хотя бы один шаг длиной до 120 символов." }),
+            CreateTicketStatus.TooManyAttachments =>
+                BadRequest(new { message = $"К тикету можно прикрепить не более {ProjectTicketService.MaxAttachments} файлов." }),
             CreateTicketStatus.InvalidAttachments =>
                 BadRequest(new { message = "Можно прикреплять изображения и файлы .txt." }),
             _ => throw new InvalidOperationException("Неизвестный результат создания тикета.")

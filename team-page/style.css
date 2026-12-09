@@ -131,7 +131,6 @@ body.app-page.team-page {
 .team-ticket {
     text-decoration: none;
     display: flex;
-    min-height: 136px;
     flex-direction: column;
     gap: 16px;
     padding: 14px;

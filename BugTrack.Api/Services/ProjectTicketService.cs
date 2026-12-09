@@ -17,7 +17,8 @@ public enum CreateTicketStatus
     ProjectNotFound,
     Forbidden,
     InvalidSteps,
-    InvalidAttachments
+    InvalidAttachments,
+    TooManyAttachments,
 }
 
 public sealed record CreateTicketResult(CreateTicketStatus Status, Guid TicketId = default);
@@ -25,6 +26,7 @@ public sealed record CreateTicketResult(CreateTicketStatus Status, Guid TicketId
 public sealed class ProjectTicketService(ApplicationDbContext db)
 {
     public const int MaxRequestBytes = 21 * 1024 * 1024;
+    public const int MaxAttachments = 10;
 
     public Task<TicketDetails?> GetDetailsAsync(Guid projectId, Guid ticketId, Guid qaId, CancellationToken ct) =>
     TicketDetailsQuery.GetAsync(db, VisibleTickets(projectId, qaId), ticketId, developerId: null, ct);
@@ -39,6 +41,9 @@ public sealed class ProjectTicketService(ApplicationDbContext db)
     public async Task<CreateTicketResult> CreateAsync(
         Guid projectId, Guid authorId, CreateTicketCommand command, CancellationToken ct)
     {
+        if (command.Files.Count > MaxAttachments)
+            return new(CreateTicketStatus.TooManyAttachments);
+            
         var steps = command.ReproSteps.Select(step => step?.Trim() ?? "").ToList();
         if (steps.Count == 0 || steps.Any(step => step.Length is 0 or > 120))
             return new(CreateTicketStatus.InvalidSteps);

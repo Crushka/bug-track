@@ -204,10 +204,12 @@ function renderProjectTicket({ id, name, description, assigneeName, statusText }
     const title = document.createElement("h3");
     title.textContent = name;
     const reservation = document.createElement("p");
+    reservation.className = "project-ticket-owner";
     reservation.textContent = assigneeName ? `Зарезервировано: ${assigneeName}` : "Нет резервации";
     heading.append(title, reservation);
 
     const summary = document.createElement("p");
+    summary.className = "project-ticket-description";
     summary.textContent = description;
     card.append(heading, summary);
 

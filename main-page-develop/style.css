@@ -80,8 +80,6 @@ main {
     flex-direction: column;
     padding: 16px 16px;
     gap: 16px;
-    width: 328px;
-    height: 136px;
     background-color: var(--color-white);
     border-radius: 8px;
     border: 2px solid var(--color-border);
@@ -112,29 +110,10 @@ main {
     color: var(--color-muted);
 }
 
-.ticket > :first-child {
-    flex-shrink: 0;
-    min-width: 0;
-}
-
-.ticket-name {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
 .ticket-desc-space {
     flex: 1;
     min-height: 0;
     overflow: hidden;
-}
-
-.ticket-desc {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    line-clamp: 2;
-    overflow: hidden;
-    overflow-wrap: anywhere;
 }
 
 #border-line {

@@ -21,6 +21,9 @@ const ticketPageUrl = new URL(window.location.href);
 const ticketProjectId = ticketPageUrl.searchParams.get("projectId")?.trim();
 const ticketDraftKey = ticketProjectId ? `bugtrack:ticket-draft:${ticketProjectId}` : null;
 const filesByChip = new WeakMap();
+const maxTicketAttachments = 10;
+const ticketAttachmentLimitMessage =
+    `К тикету можно прикрепить не более ${maxTicketAttachments} файлов.`;
 
 let restoredDraft = readTicketDraft();
 if (ticketPageUrl.searchParams.get("new") === "1") {
@@ -62,7 +65,18 @@ function appendTicketStep(name) {
 }
 
 function appendTicketFile(file) {
-    const chip = appendChip(fileList, file.name, "Удалить файл", () => void saveTicketDraft(true));
+    const chip = appendChip(fileList, file.name, "Удалить файл", () => {
+        if (fileList.childElementCount <= maxTicketAttachments) {
+            fileError.textContent = "";
+
+            if (formError.textContent === ticketAttachmentLimitMessage) {
+                formError.textContent = "";
+            }
+        }
+
+        void saveTicketDraft(true);
+    });
+
     filesByChip.set(chip, file);
 }
 
@@ -165,6 +179,9 @@ async function restoreTicketDraft(draft) {
             throw new Error("Missing draft attachments");
         }
         saved.files.forEach(appendTicketFile);
+        if (fileList.childElementCount > maxTicketAttachments) {
+            fileError.textContent = `${ticketAttachmentLimitMessage} Удалите лишние файлы из черновика.`;
+        }
     } catch {
         fileError.textContent = "Не удалось восстановить вложения черновика.";
     } finally {
@@ -203,19 +220,37 @@ stepInput.addEventListener("keydown", (event) => {
 attachButton.addEventListener("click", () => filesInput.click());
 filesInput.addEventListener("change", () => {
     let hasUnsupportedFiles = false;
+    let hasTooManyFiles = false;
     let filesChanged = false;
 
     for (const file of filesInput.files) {
-        if (file.type.startsWith("image/") || /\.txt$/i.test(file.name)) {
-            appendTicketFile(file);
-            filesChanged = true;
-        } else {
+        const isSupported = file.type.startsWith("image/") || /\.txt$/i.test(file.name);
+
+        if (!isSupported) {
             hasUnsupportedFiles = true;
+            continue;
         }
+
+        if (fileList.childElementCount >= maxTicketAttachments) {
+            hasTooManyFiles = true;
+            continue;
+        }
+
+        appendTicketFile(file);
+        filesChanged = true;
     }
 
-    fileError.textContent = hasUnsupportedFiles ? "Можно прикреплять только изображения и файлы .txt." : "";
+    const messages = [];
+    if (hasUnsupportedFiles) {
+        messages.push("Можно прикреплять только изображения и файлы .txt.");
+    }
+    if (hasTooManyFiles) {
+        messages.push(ticketAttachmentLimitMessage);
+    }
+
+    fileError.textContent = messages.join(" ");
     filesInput.value = "";
+
     if (filesChanged) void saveTicketDraft(true);
 });
 
@@ -263,6 +298,12 @@ ticketForm.addEventListener("submit", async (event) => {
         return;
     }
 
+    const files = getTicketFiles();
+    if (files.length > maxTicketAttachments) {
+        formError.textContent = ticketAttachmentLimitMessage;
+        return;
+    }
+
     addStep();
     const steps = getTicketSteps();
     if (steps.length === 0) {
@@ -277,7 +318,7 @@ ticketForm.addEventListener("submit", async (event) => {
     for (const step of steps) {
         body.append("reproSteps", step);
     }
-    for (const file of getTicketFiles()) {
+    for (const file of files) {
         body.append("files", file);
     }
 

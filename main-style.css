@@ -404,6 +404,40 @@ body.app-page {
     margin-left: auto;
 }
 
+:is(.ticket, .team-ticket, .project-ticket) {
+    width: 328px;
+    height: 136px;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+
+:is(.ticket, .team-ticket, .project-ticket) > :first-child {
+    flex-shrink: 0;
+    min-width: 0;
+}
+
+.ticket-name,
+.ticket-owner,
+.team-ticket-title,
+.team-ticket-owner,
+.project-ticket h3,
+.project-ticket-owner,
+.project-ticket-status {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.ticket-desc,
+.team-ticket-description,
+.project-ticket-description {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
 a {
     text-decoration: underline;
     color: var(--color-muted);
