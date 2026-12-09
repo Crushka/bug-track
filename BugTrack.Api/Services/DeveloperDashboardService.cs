@@ -8,6 +8,7 @@ public sealed record DashboardTicket(Guid Id, string Name, string Description);
 
 public sealed record DeveloperDashboard(
     string ProjectName,
+    string RepositoryUrl,
     int DeveloperCount,
     IReadOnlyList<DashboardTicket> ReservedTickets,
     IReadOnlyList<DashboardTicket> FreeTickets);
@@ -23,6 +24,7 @@ public sealed class DeveloperDashboardService(ApplicationDbContext db)
             {
                 t.ProjectId,
                 ProjectName = t.Project.Name,
+                RepositoryUrl = t.Project.GitLink,
                 DeveloperCount = 1 + t.Members.Count(member => member.Id != t.LeaderId)
             })
             .SingleOrDefaultAsync(ct);
@@ -47,6 +49,6 @@ public sealed class DeveloperDashboardService(ApplicationDbContext db)
             .Select(ticket => new DashboardTicket(ticket.Id, ticket.Name, ticket.Description))
             .ToListAsync(ct);
 
-        return new DeveloperDashboard(team.ProjectName, team.DeveloperCount, reserved, free);
+        return new DeveloperDashboard(team.ProjectName, team.RepositoryUrl, team.DeveloperCount, reserved, free);
     }
 }
