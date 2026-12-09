@@ -114,10 +114,6 @@ public sealed class DeveloperTicketService(ApplicationDbContext db)
         Guid ticketId, Guid attachmentId, Guid developerId, CancellationToken ct) =>
         TicketDetailsQuery.GetFileAsync(VisibleTickets(developerId), ticketId, attachmentId, ct);
 
-    public Task<TicketAttachmentFile?> GetFixFileAsync(
-        Guid ticketId, Guid attachmentId, Guid developerId, CancellationToken ct) =>
-        TicketDetailsQuery.GetFixFileAsync(VisibleTickets(developerId), ticketId, attachmentId, ct);
-
     private IQueryable<Ticket> VisibleTickets(Guid developerId) => db.Tickets.Where(ticket =>
         ticket.Project.Team.LeaderId == developerId
         || ticket.Project.Team.Members.Any(member => member.Id == developerId));

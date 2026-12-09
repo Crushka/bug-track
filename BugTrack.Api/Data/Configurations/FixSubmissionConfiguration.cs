@@ -13,11 +13,5 @@ public class FixSubmissionConfiguration : IEntityTypeConfiguration<FixSubmission
             .HasForeignKey(fs => fs.DeveloperId)
             .IsRequired()
             .OnDelete(DeleteBehavior.Restrict);
-        
-        builder.HasMany(fs => fs.Attachments)
-            .WithOne(a => a.FixSubmission)
-            .HasForeignKey(a => a.FixSubmissionId)
-            .IsRequired(false)
-            .OnDelete(DeleteBehavior.Cascade);
     }
 }
