@@ -38,7 +38,16 @@
         <p id="team-load-status" role="status">Загрузка команды…</p>
 
         <section class="team-captain" aria-labelledby="captain-title">
-            <h2 id="captain-title" class="team-section-title">Капитан команды</h2>
+            <div class="team-captain-heading">
+                <h2 id="captain-title" class="team-section-title">Капитан команды</h2>
+                <button id="team-invite-code" class="invite-code-button" type="button" title="Нажмите, чтобы скопировать код" hidden>
+                    <span class="invite-code-value"></span>
+                    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <path d="M14.7225 7.71L12.42 14.625H5.58L3.2775 7.71L9 3.705L14.7225 7.71ZM1.5 7.125L4.5 16.125H13.5L16.5 7.125L9 1.875L1.5 7.125Z" fill="var(--color-primary)"/>
+                    </svg>
+                    <span class="copy-tooltip" role="status"></span>
+                </button>
+            </div>
             <div id="captain-member"></div>
         </section>
 

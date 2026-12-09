@@ -5,5 +5,7 @@ public enum NotificationType
     Team,
     Accepted,
     Rejected,
-    NewDeadline
+    NewDeadline,
+    ChatMessage,
+    SolutionSubmitted
 }

@@ -44,11 +44,15 @@
           Link="wwwroot/main-page-develop/%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest"
           CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../developer-ticket/index.html;../developer-ticket/style.css;../developer-ticket/script.js"
+          Link="wwwroot/developer-ticket/%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
     <None Include="../main-page-QA/index.html;../main-page-QA/projects.html;../main-page-QA/style.css;../main-page-QA/script.js"
           Link="wwwroot/main-page-QA/%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest"
           CopyToPublishDirectory="PreserveNewest" />
-    <None Include="../project-w-r/index.html;../project-w-r/style.css;../project-w-r/script.js;../project-w-r/demo-tickets.js"
+    <None Include="../project-w-r/index.html;../project-w-r/tickets.html;../project-w-r/style.css;../project-w-r/script.js"
           Link="wwwroot/project-w-r/%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest"
           CopyToPublishDirectory="PreserveNewest" />

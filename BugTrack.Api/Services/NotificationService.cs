@@ -1,5 +1,6 @@
 using BugTrack.Api.Data;
 using BugTrack.Api.Entities.Enums;
+using BugTrack.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace BugTrack.Api.Services;
@@ -22,7 +23,7 @@ public sealed class NotificationService(ApplicationDbContext db)
         Guid userId, CancellationToken ct)
     {
         var unreadCount = await db.Notifications
-            .CountAsync(n => n.RecipientId == userId && n.ReadAt == null, ct);
+            .CountAsync(n => n.RecipientId == userId, ct);
 
         var rows = await db.Notifications
             .AsNoTracking()
@@ -37,7 +38,9 @@ public sealed class NotificationService(ApplicationDbContext db)
                 n.Description,
                 n.CreatedAt,
                 n.ReadAt,
-                n.TicketId
+                n.TicketId,
+                ProjectId = n.Ticket == null ? (Guid?)null : n.Ticket.ProjectId,
+                IsQa = n.Recipient is QA
             })
             .ToListAsync(ct);
 
@@ -47,10 +50,34 @@ public sealed class NotificationService(ApplicationDbContext db)
             n.Description,
             n.CreatedAt,
             n.ReadAt,
-            null
+            GetDetailsUrl(n.Type, n.TicketId, n.ProjectId, n.IsQa)
         )).ToList();
 
         return new NotificationsResponseDto(items, unreadCount);
+    }
+
+    public async Task<bool> DeleteAsync(Guid notificationId, Guid userId, CancellationToken ct)
+    {
+        var deleted = await db.Notifications
+            .Where(n => n.Id == notificationId && n.RecipientId == userId)
+            .ExecuteDeleteAsync(ct);
+
+        return deleted > 0;
+    }
+
+    private static string? GetDetailsUrl(NotificationType type, Guid? ticketId, Guid? projectId, bool isQa)
+    {
+        if (type == NotificationType.ChatMessage)
+            return "/main-page-develop/index.html#chat-zone";
+
+        if (ticketId is null)
+            return null;
+
+        var ticketUrl = $"/developer-ticket/index.html?ticketId={ticketId}";
+        if (!isQa)
+            return ticketUrl;
+
+        return projectId.HasValue ? $"{ticketUrl}&projectId={projectId}" : null;
     }
 
     private static string FormatType(NotificationType type) => type switch
@@ -59,6 +86,20 @@ public sealed class NotificationService(ApplicationDbContext db)
         NotificationType.Accepted => "accepted",
         NotificationType.Rejected => "rejected",
         NotificationType.NewDeadline => "newDeadline",
+        NotificationType.ChatMessage => "chatMessage",
+        NotificationType.SolutionSubmitted => "solutionSubmitted",
         _ => type.ToString()
     };
+
+    public static Notification CreateSolutionSubmitted(Guid recipientId, Guid ticketId) =>
+        Create(recipientId, NotificationType.SolutionSubmitted, "Пришло новое решение по тикету", ticketId);
+
+    public static Notification Create(
+        Guid recipientId, NotificationType type, string description, Guid? ticketId = null) => new()
+        {
+            RecipientId = recipientId,
+            Type = type,
+            Description = description,
+            TicketId = ticketId
+        };
 }

@@ -36,9 +36,6 @@ namespace BugTrack.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<Guid?>("FixSubmissionId")
-                        .HasColumnType("uuid");
-
                     b.Property<Guid?>("MessageId")
                         .HasColumnType("uuid");
 
@@ -58,15 +55,13 @@ namespace BugTrack.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("FixSubmissionId");
-
                     b.HasIndex("MessageId");
 
                     b.HasIndex("TicketId");
 
                     b.ToTable("Attachments", t =>
                         {
-                            t.HasCheckConstraint("CK_Attachment_SingleOwner", "num_nonnulls(\"MessageId\", \"TicketId\", \"FixSubmissionId\") = 1");
+                            t.HasCheckConstraint("CK_Attachment_SingleOwner", "num_nonnulls(\"MessageId\", \"TicketId\") = 1");
 
                             t.HasCheckConstraint("CK_Attachment_SizeBytes", " \"SizeBytes\" >= 0 ");
                         });
@@ -178,10 +173,6 @@ namespace BugTrack.Api.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("CommitUrl")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Description")
                         .IsRequired()
                         .HasColumnType("text");
 
@@ -537,11 +528,6 @@ namespace BugTrack.Api.Migrations
 
             modelBuilder.Entity("BugTrack.Api.Entities.Attachment", b =>
                 {
-                    b.HasOne("BugTrack.Api.Entities.FixSubmission", "FixSubmission")
-                        .WithMany("Attachments")
-                        .HasForeignKey("FixSubmissionId")
-                        .OnDelete(DeleteBehavior.Cascade);
-
                     b.HasOne("BugTrack.Api.Entities.Message", "Message")
                         .WithMany("Attachments")
                         .HasForeignKey("MessageId")
@@ -551,8 +537,6 @@ namespace BugTrack.Api.Migrations
                         .WithMany("Attachments")
                         .HasForeignKey("TicketId")
                         .OnDelete(DeleteBehavior.Cascade);
-
-                    b.Navigation("FixSubmission");
 
                     b.Navigation("Message");
 
@@ -796,8 +780,6 @@ namespace BugTrack.Api.Migrations
 
             modelBuilder.Entity("BugTrack.Api.Entities.FixSubmission", b =>
                 {
-                    b.Navigation("Attachments");
-
                     b.Navigation("Reviews");
                 });
 

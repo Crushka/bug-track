@@ -34,32 +34,6 @@ function setProjectReserved(isReserved, canReserve = true) {
         : "Проект уже тестирует другой тестировщик";
 }
 
-function renderProjectTicket({ name, description, assigneeName, statusText }) {
-    const card = document.createElement("li");
-    card.className = "project-ticket";
-
-    const heading = document.createElement("div");
-    const title = document.createElement("h3");
-    title.textContent = name;
-    const reservation = document.createElement("p");
-    reservation.textContent = assigneeName ? `Зарезервировано: ${assigneeName}` : "Нет резервации";
-    heading.append(title, reservation);
-
-    const summary = document.createElement("p");
-    summary.textContent = description;
-    card.append(heading, summary);
-
-    if (statusText) {
-        const status = document.createElement("p");
-        status.className = "project-ticket-status";
-        status.textContent = statusText;
-        card.classList.add("project-ticket--review");
-        card.append(status);
-    }
-
-    return card;
-}
-
 function renderProject(project) {
     document.querySelector("#project-name").textContent = project.name;
     document.title = `${project.name} — BugTrack`;
@@ -87,13 +61,15 @@ function renderProject(project) {
         document.querySelector("#project-repository-empty").hidden = true;
     }
 
-    const previewTickets = Array.isArray(project.tickets) ? project.tickets : [];
-    const testTickets = getDemoProjectTickets()
-        .filter(ticket => ticket.projectId === projectId)
-        .map(ticket => ({ name: ticket.title, description: ticket.description }));
-    const tickets = [...previewTickets, ...testTickets];
-    document.querySelector(".project-ticket-grid").replaceChildren(...tickets.map(renderProjectTicket));
-    document.querySelector("#project-tickets-empty").hidden = tickets.length > 0;
+    const ticketPreviewLimit = 6;
+    const tickets = Array.isArray(project.tickets) ? project.tickets : [];
+    renderProjectTicketList(tickets.slice(0, ticketPreviewLimit), projectId);
+
+    const fullListLink = document.querySelector("#show-all-project-tickets");
+    if (fullListLink) {
+        fullListLink.href = `tickets.html?${new URLSearchParams({ projectId })}`;
+        fullListLink.parentElement.hidden = tickets.length <= ticketPreviewLimit;
+    }
 
     const ticketUrl = new URL(createTicketLink.href);
     ticketUrl.searchParams.set("projectId", projectId);
@@ -215,11 +191,86 @@ async function showDeadlineProposals() {
     }
 }
 
-reserveProjectButton.addEventListener("click", () => changeProjectReservation(true));
-leaveProjectButton.addEventListener("click", () => changeProjectReservation(false));
-deadlineButton.addEventListener("click", showDeadlineProposals);
-createTicketLink.addEventListener("click", (event) => {
-    if (createTicketLink.getAttribute("aria-disabled") === "true") event.preventDefault();
-});
+function renderProjectTicket({ id, name, description, assigneeName, statusText }, projectId, fromFullList) {
+    const item = document.createElement("li");
+    const card = document.createElement("a");
+    card.className = "project-ticket";
 
-void loadProject();
+    const query = new URLSearchParams({ projectId, ticketId: id });
+    if (fromFullList) query.set("from", "list");
+    card.href = `../developer-ticket/index.html?${query}`;
+
+    const heading = document.createElement("div");
+    const title = document.createElement("h3");
+    title.textContent = name;
+    const reservation = document.createElement("p");
+    reservation.textContent = assigneeName ? `Зарезервировано: ${assigneeName}` : "Нет резервации";
+    heading.append(title, reservation);
+
+    const summary = document.createElement("p");
+    summary.textContent = description;
+    card.append(heading, summary);
+
+    if (statusText) {
+        const status = document.createElement("p");
+        status.className = "project-ticket-status";
+        status.textContent = statusText;
+        card.classList.add("project-ticket--review");
+        card.append(status);
+    }
+
+    item.append(card);
+    return item;
+}
+
+function renderProjectTicketList(tickets, projectId, fromFullList = false) {
+    document.querySelector(".project-ticket-grid").replaceChildren(
+        ...tickets.map(ticket => renderProjectTicket(ticket, projectId, fromFullList))
+    );
+    document.querySelector("#project-tickets-empty").hidden = tickets.length > 0;
+}
+
+async function loadFullProjectTicketList() {
+    const status = document.querySelector("#project-ticket-list-status");
+    if (!projectApiUrl) {
+        status.textContent = "Выберите проект на главной странице тестировщика.";
+        return;
+    }
+
+    const back = document.querySelector("#project-ticket-list-back");
+    back.href = `index.html?${new URLSearchParams({ projectId })}`;
+    back.querySelector("span").textContent = "Назад к проекту";
+
+    try {
+        const response = await requestProject();
+        if (!response) return;
+        if (response.status === 404) {
+            status.textContent = "Проект не найден.";
+            return;
+        }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+        const project = await response.json();
+        const title = `Багтикеты — ${project.name}`;
+        document.querySelector("#project-ticket-list-title").textContent = title;
+        document.title = `${title} — BugTrack`;
+        renderProjectTicketList(project.tickets, projectId, true);
+        status.textContent = "";
+    } catch (error) {
+        status.textContent = "Не удалось загрузить багтикеты.";
+        console.error("Не удалось загрузить багтикеты", error);
+    }
+}
+
+if (document.querySelector("#project-ticket-list-status")) {
+    void loadFullProjectTicketList();
+} else {
+    reserveProjectButton.addEventListener("click", () => changeProjectReservation(true));
+    leaveProjectButton.addEventListener("click", () => changeProjectReservation(false));
+    deadlineButton.addEventListener("click", showDeadlineProposals);
+    createTicketLink.addEventListener("click", (event) => {
+        if (createTicketLink.getAttribute("aria-disabled") === "true") event.preventDefault();
+    });
+
+    void loadProject();
+}

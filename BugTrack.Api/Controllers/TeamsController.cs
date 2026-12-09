@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BugTrack.Api.Controllers;
 
+public sealed record TransferLeadershipRequest(Guid NewLeaderId);
+
 [ApiController]
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -50,6 +52,35 @@ public sealed class TeamsController(
     [HttpGet("/team-page/tickets.html")]
     public Task<IActionResult> TicketsPage(CancellationToken ct) =>
         ProtectedTeamPage("team-tickets.html", ct);
+
+    [HttpPut("{teamId:guid}/leader")]
+    [Consumes("application/json")]
+    public async Task<IActionResult> TransferLeadership(
+        Guid teamId, [FromBody] TransferLeadershipRequest request, CancellationToken ct)
+    {
+        if (CurrentUserId is not Guid userId) return Unauthorized();
+
+        var status = await memberships.TransferLeadershipAsync(
+            teamId, userId, request.NewLeaderId, ct);
+
+        return status switch
+        {
+            TransferLeadershipStatus.Transferred => NoContent(),
+            TransferLeadershipStatus.Forbidden => Forbid(),
+            TransferLeadershipStatus.MemberNotFound =>
+                NotFound(new { message = "Участник не найден в команде." }),
+            TransferLeadershipStatus.SameLeader =>
+                BadRequest(new { message = "Вы уже являетесь капитаном." }),
+            _ => throw new InvalidOperationException()
+        };
+    }
+
+    [HttpDelete("{teamId:guid}")]
+    public async Task<IActionResult> Dismiss(Guid teamId, CancellationToken ct)
+    {
+        if (CurrentUserId is not Guid userId) return Unauthorized();
+        return await memberships.DismissTeamAsync(teamId, userId, ct) ? NoContent() : Forbid();
+    }
 
     private async Task<IActionResult> ProtectedTeamPage(string fileName, CancellationToken ct)
     {

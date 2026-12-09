@@ -1,5 +1,6 @@
 using BugTrack.Api.Data;
 using BugTrack.Api.Entities;
+using BugTrack.Api.Entities.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace BugTrack.Api.Services;
@@ -141,13 +142,19 @@ public sealed class ProjectService(ApplicationDbContext db)
 
         var team = await db.Teams
             .Where(team => team.Id == id && team.InviteCode == trimmedInviteCode)
-            .Select(team => new { team.Id, team.ProjectId })
+            .Select(team => new { team.Id, team.ProjectId, team.LeaderId })
             .SingleOrDefaultAsync(ct);
 
         if (team is null)
             return new JoinProjectResult(JoinProjectStatus.NotFound);
 
         developer.TeamId = team.Id;
+        
+        db.Notifications.Add(NotificationService.Create(
+            team.LeaderId,
+            NotificationType.Team,
+            $"Разработчик {developer.Name} присоединился к команде."));
+
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 

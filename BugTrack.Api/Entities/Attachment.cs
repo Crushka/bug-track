@@ -21,8 +21,4 @@ public class Attachment
     public Guid? TicketId { get; set; }
 
     public Ticket? Ticket { get; set; }
-
-    public Guid? FixSubmissionId { get; set; }
-
-    public FixSubmission? FixSubmission { get; set; }
 }

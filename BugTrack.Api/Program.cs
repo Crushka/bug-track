@@ -21,6 +21,7 @@ builder.Services.AddScoped<ILoginService, LoginService>();
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<IUserProfileService, UserProfileService>();
 builder.Services.AddScoped<DeveloperDashboardService>();
+builder.Services.AddScoped<DeveloperTicketService>();
 builder.Services.AddScoped<TeamChatService>();
 builder.Services.AddScoped<ProjectTicketService>();
 builder.Services.AddScoped<ProjectQueryService>();
@@ -36,6 +37,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IRegistrationInvitationService, RegistrationInvitationService>();
 builder.Services.AddScoped<IAccountDeactivationService, AccountDeactivationService>();
 builder.Services.AddScoped<ActiveAccountCookieValidator>();
+builder.Services.AddScoped<TicketFixService>();
+builder.Services.AddScoped<DeadlineProposalService>();
 
 builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)

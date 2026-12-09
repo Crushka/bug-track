@@ -24,4 +24,13 @@ public sealed class NotificationsController(NotificationService notificationServ
         var response = await notificationService.GetForUserAsync(UserId, ct);
         return Ok(response);
     }
+    [HttpDelete("{notificationId:guid}")]
+    public async Task<IActionResult> Delete(Guid notificationId, CancellationToken ct)
+    {
+        if (UserId == Guid.Empty) return Unauthorized();
+
+        return await notificationService.DeleteAsync(notificationId, UserId, ct)
+            ? NoContent()
+            : NotFound();
+    }
 }

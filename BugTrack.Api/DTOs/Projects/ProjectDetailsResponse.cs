@@ -13,4 +13,4 @@ public sealed record ProjectDetailsResponse(
 public sealed record ProjectMemberResponse(string Name);
 
 public sealed record ProjectTicketPreview(
-    string Name, string Description, string? AssigneeName, string? StatusText);
+    Guid Id, string Name, string Description, string? AssigneeName, string? StatusText);
