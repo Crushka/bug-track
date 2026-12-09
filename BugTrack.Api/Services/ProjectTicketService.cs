@@ -22,6 +22,32 @@ public enum CreateTicketStatus
 
 public sealed record CreateTicketResult(CreateTicketStatus Status, Guid TicketId = default);
 
+public sealed record UpdateTicketCommand(
+    string Name,
+    string Description,
+    Priority Priority,
+    DateOnly Deadline,
+    IReadOnlyList<string> ReproSteps,
+    IReadOnlyList<Guid> RemoveAttachmentIds,
+    IReadOnlyList<TicketUpload> Files);
+
+public enum UpdateTicketStatus
+{
+    Updated,
+    ProjectNotFound,
+    TicketNotFound,
+    Forbidden,
+    InvalidInput,
+    InvalidDeadline,
+    InvalidSteps,
+    InvalidAttachments,
+    InvalidAttachmentRemoval
+}
+
+public sealed record UpdateTicketResult(
+    UpdateTicketStatus Status,
+    TicketDetails? Ticket = null);
+
 public sealed class ProjectTicketService(ApplicationDbContext db)
 {
     public const int MaxRequestBytes = 21 * 1024 * 1024;
@@ -91,6 +117,103 @@ public sealed class ProjectTicketService(ApplicationDbContext db)
         await transaction.CommitAsync(ct);
 
         return new(CreateTicketStatus.Created, ticket.Id);
+    }
+
+    public async Task<UpdateTicketResult> UpdateAsync(
+        Guid projectId, Guid ticketId, Guid qaId, UpdateTicketCommand command, CancellationToken ct)
+    {
+        if (!await db.QAs.AnyAsync(qa => qa.Id == qaId, ct))
+            return new(UpdateTicketStatus.Forbidden);
+
+        var name = command.Name?.Trim() ?? "";
+        var description = command.Description?.Trim() ?? "";
+        if (name.Length is 0 or > 120
+            || description.Length is 0 or > 2000
+            || !Enum.IsDefined(command.Priority))
+        {
+            return new(UpdateTicketStatus.InvalidInput);
+        }
+
+        var steps = (command.ReproSteps ?? [])
+            .Select(step => step?.Trim() ?? "")
+            .ToList();
+        if (steps.Count == 0 || steps.Any(step => step.Length is 0 or > 120))
+            return new(UpdateTicketStatus.InvalidSteps);
+
+        var newAttachments = new List<Attachment>();
+        foreach (var upload in command.Files ?? [])
+        {
+            var attachment = await ReadAttachmentAsync(upload, ct);
+            if (attachment is null)
+                return new(UpdateTicketStatus.InvalidAttachments);
+
+            newAttachments.Add(attachment);
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        var projects = await db.Projects
+            .FromSql($"""
+                SELECT * FROM "Projects" WHERE "Id" = {projectId} FOR SHARE
+                """)
+            .AsNoTracking()
+            .ToListAsync(ct);
+
+        var project = projects.SingleOrDefault();
+        if (project is null)
+            return new(UpdateTicketStatus.ProjectNotFound);
+
+        if (project.TesterId != qaId)
+            return new(UpdateTicketStatus.Forbidden);
+
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""SELECT 1 FROM "Tickets" WHERE "Id" = {ticketId} FOR UPDATE""", ct);
+
+        var ticket = await db.Tickets
+            .SingleOrDefaultAsync(t => t.Id == ticketId && t.ProjectId == projectId, ct);
+
+        if (ticket is null)
+            return new(UpdateTicketStatus.TicketNotFound);
+
+        var existingDeadline = DateOnly.FromDateTime(ticket.Deadline);
+        if (command.Deadline != existingDeadline)
+        {
+            if (command.Deadline < DateOnly.FromDateTime(DateTime.UtcNow))
+                return new(UpdateTicketStatus.InvalidDeadline);
+
+            ticket.Deadline = command.Deadline.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        }
+
+        var removeIds = (command.RemoveAttachmentIds ?? []).Distinct().ToList();
+        if (removeIds.Count > 0)
+        {
+            var matchingCount = await db.Attachments
+                .CountAsync(a => a.TicketId == ticketId && removeIds.Contains(a.Id), ct);
+
+            if (matchingCount != removeIds.Count)
+                return new(UpdateTicketStatus.InvalidAttachmentRemoval);
+
+            await db.Attachments
+                .Where(a => a.TicketId == ticketId && removeIds.Contains(a.Id))
+                .ExecuteDeleteAsync(ct);
+        }
+
+        ticket.Name = name;
+        ticket.Description = description;
+        ticket.Priority = command.Priority;
+        ticket.ReproSteps = steps;
+
+        foreach (var attachment in newAttachments)
+        {
+            attachment.TicketId = ticket.Id;
+            db.Attachments.Add(attachment);
+        }
+
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+
+        var updatedDetails = await GetDetailsAsync(projectId, ticketId, qaId, ct);
+        return new(UpdateTicketStatus.Updated, updatedDetails);
     }
 
     private static async Task<Attachment?> ReadAttachmentAsync(
