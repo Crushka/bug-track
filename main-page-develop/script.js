@@ -252,6 +252,9 @@ async function loadDashboard() {
         repositoryLink.hidden = false;
     }
 
+    const chatProjectName = document.querySelector("#chat-project-name");
+    chatProjectName.textContent = data.projectName;
+    chatProjectName.title = data.projectName;
     document.querySelector("#developer-count").textContent =
         `Разработчиков в команде: ${data.developerCount}`;
 

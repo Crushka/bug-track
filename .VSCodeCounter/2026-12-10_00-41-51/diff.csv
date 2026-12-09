@@ -1,8 +1,0 @@
-"filename", "language", "PostCSS", "JavaScript", "HTML", "C#", "comment", "blank", "total"
-"e:\bugtrack-front\BugTrack.Api\Controllers\WorkspaceController.cs", "C#", 0, 0, 0, 1, 0, 1, 2
-"e:\bugtrack-front\BugTrack.Api\Services\DeveloperDashboardService.cs", "C#", 0, 0, 0, 2, 0, 1, 3
-"e:\bugtrack-front\main-page-develop\index.html", "HTML", 0, 0, 1, 0, 0, 0, 1
-"e:\bugtrack-front\main-page-develop\script.js", "JavaScript", 0, 8, 0, 0, 0, 1, 9
-"e:\bugtrack-front\main-page-develop\style.css", "PostCSS", 6, 0, 0, 0, 0, 1, 7
-"e:\bugtrack-front\main-style.css", "PostCSS", 4, 0, 0, 0, 0, 1, 5
-"Total", "-", 10, 8, 1, 3, 0, 5, 27
