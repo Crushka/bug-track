@@ -10,66 +10,99 @@ public enum DeveloperTicketReservationResult
     Updated,
     NotFound,
     Forbidden,
-    Unavailable
+    Unavailable,
+    InvalidAssignee
 }
 
 public sealed class DeveloperTicketService(ApplicationDbContext db)
 {
     public Task<TicketDetails?> GetAsync(Guid ticketId, Guid developerId, CancellationToken ct) =>
-        TicketDetailsQuery.GetAsync(VisibleTickets(developerId), ticketId, developerId, ct);
+        TicketDetailsQuery.GetAsync(db, VisibleTickets(developerId), ticketId, developerId, ct);
 
     public Task<DeveloperTicketReservationResult> ReserveAsync(
-        Guid ticketId, Guid developerId, CancellationToken ct) =>
-        ChangeReservationAsync(ticketId, developerId, reserve: true, ct);
+        Guid ticketId, Guid developerId, Guid? assigneeId, CancellationToken ct) =>
+        ChangeReservationAsync(ticketId, developerId, assigneeId, reserve: true, ct);
 
     public Task<DeveloperTicketReservationResult> ReleaseAsync(
         Guid ticketId, Guid developerId, CancellationToken ct) =>
-        ChangeReservationAsync(ticketId, developerId, reserve: false, ct);
-
+        ChangeReservationAsync(ticketId, developerId, null, reserve: false, ct);
     private async Task<DeveloperTicketReservationResult> ChangeReservationAsync(
-        Guid ticketId, Guid developerId, bool reserve, CancellationToken ct)
+        Guid ticketId, Guid callerId, Guid? requestedAssigneeId, bool reserve, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var teamId = await VisibleTickets(developerId)
-            .Where(ticket => ticket.Id == ticketId)
-            .Select(ticket => (Guid?)ticket.Project.Team.Id)
-            .SingleOrDefaultAsync(ct);
 
-        if (teamId is null) return DeveloperTicketReservationResult.NotFound;
-        await TeamMembershipLocks.LockTeamAsync(db, teamId.Value, ct);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""SELECT 1 FROM "Tickets" WHERE "Id" = {ticketId} FOR UPDATE""", ct);
 
-        var ticket = await VisibleTickets(developerId)
-            .SingleOrDefaultAsync(item => item.Id == ticketId && item.Project.Team.Id == teamId, ct);
+        var ticket = await VisibleTickets(callerId)
+            .Include(t => t.Project)
+                .ThenInclude(p => p.Team)
+            .SingleOrDefaultAsync(item => item.Id == ticketId, ct);
+
         if (ticket is null) return DeveloperTicketReservationResult.NotFound;
+
+        var team = ticket.Project.Team;
+        var isLeader = team.LeaderId == callerId;
 
         var reservation = await db.Reservations.SingleOrDefaultAsync(
             item => item.TicketId == ticketId && item.EndedAt == null, ct);
 
         if (reserve)
         {
-            if (reservation?.AssigneeId == developerId) return DeveloperTicketReservationResult.Updated;
+            var targetAssigneeId = requestedAssigneeId ?? callerId;
+            if (targetAssigneeId != callerId)
+            {
+                if (!isLeader)
+                    return DeveloperTicketReservationResult.Forbidden;
+
+                var inTeam = targetAssigneeId == team.LeaderId
+                    || await db.Developers.AnyAsync(d => d.Id == targetAssigneeId && d.TeamId == team.Id, ct);
+                if (!inTeam)
+                    return DeveloperTicketReservationResult.InvalidAssignee;
+            }
+
+            if (reservation?.AssigneeId == targetAssigneeId)
+                return DeveloperTicketReservationResult.Updated;
             if (reservation is not null || ticket.Status != TicketStatus.Open)
                 return DeveloperTicketReservationResult.Unavailable;
 
             db.Reservations.Add(new Reservation
             {
                 TicketId = ticketId,
-                AssigneeId = developerId,
-                AssignedById = developerId
+                AssigneeId = targetAssigneeId,
+                AssignedById = callerId
             });
             ticket.Status = TicketStatus.Reserved;
+
+            if (targetAssigneeId != callerId)
+            {
+                db.Notifications.Add(NotificationService.Create(
+                    targetAssigneeId,
+                    NotificationType.Team,
+                    $"Капитан назначил вам тикет «{ticket.Name}».",
+                    ticket.Id));
+            }
         }
         else
         {
             if (reservation is null && ticket.Status == TicketStatus.Open)
                 return DeveloperTicketReservationResult.Updated;
-            if (reservation is not null && reservation.AssigneeId != developerId)
+            if (reservation is not null && reservation.AssigneeId != callerId && !isLeader)
                 return DeveloperTicketReservationResult.Forbidden;
             if (reservation is null || ticket.Status != TicketStatus.Reserved)
                 return DeveloperTicketReservationResult.Unavailable;
 
             reservation.EndedAt = DateTime.UtcNow;
             ticket.Status = TicketStatus.Open;
+
+            if (reservation.AssigneeId != callerId)
+            {
+                db.Notifications.Add(NotificationService.Create(
+                    reservation.AssigneeId,
+                    NotificationType.Team,
+                    $"Капитан снял с вас бронь тикета «{ticket.Name}».",
+                    ticket.Id));
+            }
         }
 
         await db.SaveChangesAsync(ct);
@@ -80,6 +113,10 @@ public sealed class DeveloperTicketService(ApplicationDbContext db)
     public Task<TicketAttachmentFile?> GetFileAsync(
         Guid ticketId, Guid attachmentId, Guid developerId, CancellationToken ct) =>
         TicketDetailsQuery.GetFileAsync(VisibleTickets(developerId), ticketId, attachmentId, ct);
+
+    public Task<TicketAttachmentFile?> GetFixFileAsync(
+        Guid ticketId, Guid attachmentId, Guid developerId, CancellationToken ct) =>
+        TicketDetailsQuery.GetFixFileAsync(VisibleTickets(developerId), ticketId, attachmentId, ct);
 
     private IQueryable<Ticket> VisibleTickets(Guid developerId) => db.Tickets.Where(ticket =>
         ticket.Project.Team.LeaderId == developerId

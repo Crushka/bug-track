@@ -1,5 +1,6 @@
 using BugTrack.Api.Data;
 using BugTrack.Api.Entities.Enums;
+using BugTrack.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace BugTrack.Api.Services;
@@ -53,6 +54,15 @@ public sealed class NotificationService(ApplicationDbContext db)
         return new NotificationsResponseDto(items, unreadCount);
     }
 
+    public async Task<bool> DeleteAsync(Guid notificationId, Guid userId, CancellationToken ct)
+    {
+        var deleted = await db.Notifications
+            .Where(n => n.Id == notificationId && n.RecipientId == userId)
+            .ExecuteDeleteAsync(ct);
+
+        return deleted > 0;
+    }
+
     private static string FormatType(NotificationType type) => type switch
     {
         NotificationType.Team => "team",
@@ -61,4 +71,12 @@ public sealed class NotificationService(ApplicationDbContext db)
         NotificationType.NewDeadline => "newDeadline",
         _ => type.ToString()
     };
+    public static Notification Create(
+        Guid recipientId, NotificationType type, string description, Guid? ticketId = null) => new()
+        {
+            RecipientId = recipientId,
+            Type = type,
+            Description = description,
+            TicketId = ticketId
+        };
 }

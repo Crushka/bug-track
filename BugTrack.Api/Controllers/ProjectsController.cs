@@ -12,6 +12,7 @@ public sealed record CreateProjectRequest(
     string? InviteCode);
 
 public sealed record JoinProjectRequest(string? InviteCode);
+public sealed record DecideDeadlineProposalRequest(string Action, DateTime? NewDeadline);
 
 [ApiController]
 [Authorize]
@@ -20,7 +21,8 @@ public sealed record JoinProjectRequest(string? InviteCode);
 public sealed class ProjectsController(
     ProjectQueryService projects,
     ProjectReservationService reservations,
-    ProjectService projectService) : ControllerBase
+    ProjectService projectService,
+    DeadlineProposalService deadlineProposals) : ControllerBase
 {
     private Guid UserId =>
         Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
@@ -160,6 +162,43 @@ public sealed class ProjectsController(
             JoinProjectStatus.AlreadyInTeam =>
                 Conflict(new { message = "Вы уже состоите в команде." }),
             _ => Forbid()
+        };
+    }
+
+    [HttpPost("{projectId:guid}/deadline-proposals/{proposalId:guid}/decision")]
+    [Consumes("application/json")]
+    public async Task<IActionResult> DecideDeadlineProposal(
+        Guid projectId,
+        Guid proposalId,
+        [FromBody] DecideDeadlineProposalRequest request,
+        CancellationToken ct)
+    {
+        if (UserId == Guid.Empty) return Unauthorized();
+
+        DeadlineProposalDecisionAction? action = request.Action?.Trim().ToLowerInvariant() switch
+        {
+            "accept" => DeadlineProposalDecisionAction.Accept,
+            "reject" => DeadlineProposalDecisionAction.Reject,
+            "custom" or "customdeadline" => DeadlineProposalDecisionAction.CustomDeadline,
+            _ => null
+        };
+
+        if (action is null)
+            return BadRequest(new { message = "Укажите action: accept, reject или custom." });
+
+        var status = await deadlineProposals.DecideAsync(
+            projectId, proposalId, UserId, action.Value, request.NewDeadline, ct);
+
+        return status switch
+        {
+            DecideDeadlineProposalStatus.Decided => NoContent(),
+            DecideDeadlineProposalStatus.NotFound => NotFound(new { message = "Запрос не найден." }),
+            DecideDeadlineProposalStatus.Forbidden => Forbid(),
+            DecideDeadlineProposalStatus.AlreadyDecided =>
+                Conflict(new { message = "Решение по этому запросу уже принято." }),
+            DecideDeadlineProposalStatus.InvalidDeadline =>
+                BadRequest(new { message = "Укажите корректный новый дедлайн не в прошлом." }),
+            _ => throw new InvalidOperationException()
         };
     }
 }

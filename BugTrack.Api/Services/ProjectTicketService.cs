@@ -27,7 +27,11 @@ public sealed class ProjectTicketService(ApplicationDbContext db)
     public const int MaxRequestBytes = 21 * 1024 * 1024;
 
     public Task<TicketDetails?> GetDetailsAsync(Guid projectId, Guid ticketId, Guid qaId, CancellationToken ct) =>
-        TicketDetailsQuery.GetAsync(VisibleTickets(projectId, qaId), ticketId, developerId: null, ct);
+    TicketDetailsQuery.GetAsync(db, VisibleTickets(projectId, qaId), ticketId, developerId: null, ct);
+
+public Task<TicketAttachmentFile?> GetFixFileAsync(
+    Guid projectId, Guid ticketId, Guid attachmentId, Guid qaId, CancellationToken ct) =>
+    TicketDetailsQuery.GetFixFileAsync(VisibleTickets(projectId, qaId), ticketId, attachmentId, ct);
 
     public Task<TicketAttachmentFile?> GetFileAsync(
         Guid projectId, Guid ticketId, Guid attachmentId, Guid qaId, CancellationToken ct) =>

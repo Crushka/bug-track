@@ -123,10 +123,13 @@ public sealed class ProjectQueryService(ApplicationDbContext db)
                 project.TesterId,
                 Items = db.DeadlineChangeRequests
                     .Where(proposal => proposal.Ticket.ProjectId == project.Id
-                        && project.TesterId == qaId)
+                        && project.TesterId == qaId
+                        && proposal.Status == RequestStatus.Pending)
                     .OrderByDescending(proposal => proposal.CreatedAt)
                     .ThenBy(proposal => proposal.Id)
                     .Select(proposal => new DeadlineProposalItem(
+                        proposal.Id,
+                        proposal.TicketId,
                         proposal.Ticket.Name,
                         proposal.PreviousDeadline,
                         proposal.NewDeadline,

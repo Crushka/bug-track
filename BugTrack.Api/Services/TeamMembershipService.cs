@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BugTrack.Api.Services;
 
+public enum TransferLeadershipStatus { Transferred, Forbidden, MemberNotFound, SameLeader }
+
 public sealed class TeamMembershipService(ApplicationDbContext db)
 {
     public async Task<bool> LeaveAsync(Guid teamId, Guid userId, CancellationToken ct)
@@ -91,5 +93,81 @@ public sealed class TeamMembershipService(ApplicationDbContext db)
         await db.Chats.Where(chat => chat.TeamId == teamId).ExecuteDeleteAsync(ct);
         await db.Teams.Where(team => team.Id == teamId).ExecuteDeleteAsync(ct);
         await db.Projects.Where(project => project.Id == projectId).ExecuteDeleteAsync(ct);
+    }
+
+    public async Task<TransferLeadershipStatus> TransferLeadershipAsync(
+        Guid teamId, Guid currentLeaderId, Guid newLeaderId, CancellationToken ct)
+    {
+        if (currentLeaderId == newLeaderId)
+            return TransferLeadershipStatus.SameLeader;
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        if (!await db.Teams.AnyAsync(t => t.Id == teamId && t.LeaderId == currentLeaderId, ct))
+            return TransferLeadershipStatus.Forbidden;
+
+        await TeamMembershipLocks.LockTeamAsync(db, teamId, ct);
+        await TeamMembershipLocks.LockUserAsync(db, currentLeaderId, ct);
+        await TeamMembershipLocks.LockUserAsync(db, newLeaderId, ct);
+
+        var team = await db.Teams.SingleOrDefaultAsync(t => t.Id == teamId, ct);
+        var oldLeader = await db.Developers.SingleOrDefaultAsync(d => d.Id == currentLeaderId, ct);
+        var newLeader = await db.Developers.SingleOrDefaultAsync(d => d.Id == newLeaderId, ct);
+
+        if (team is null || oldLeader is null || team.LeaderId != currentLeaderId)
+            return TransferLeadershipStatus.Forbidden;
+
+        if (newLeader is null || newLeader.TeamId != teamId)
+            return TransferLeadershipStatus.MemberNotFound;
+
+        team.LeaderId = newLeader.Id;
+        newLeader.TeamId = null;
+        oldLeader.TeamId = team.Id;
+
+        db.Notifications.Add(NotificationService.Create(
+            newLeader.Id,
+            NotificationType.Team,
+            $"Капитан {oldLeader.Name} передал вам лидерство в команде."));
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return TransferLeadershipStatus.Transferred;
+    }
+
+    public async Task<bool> DismissTeamAsync(Guid teamId, Guid leaderId, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        if (!await db.Teams.AnyAsync(t => t.Id == teamId && t.LeaderId == leaderId, ct))
+            return false;
+
+        await TeamMembershipLocks.LockTeamAsync(db, teamId, ct);
+
+        var team = await db.Teams.SingleOrDefaultAsync(t => t.Id == teamId, ct);
+        if (team is null || team.LeaderId != leaderId)
+            return false;
+
+        var memberIds = await db.Developers
+            .Where(d => d.TeamId == teamId && d.Id != leaderId)
+            .Select(d => d.Id)
+            .ToListAsync(ct);
+
+        foreach (var memberId in memberIds)
+        {
+            db.Notifications.Add(NotificationService.Create(
+                memberId,
+                NotificationType.Team,
+                "Команда и проект были распущены капитаном."));
+        }
+
+        await db.SaveChangesAsync(ct);
+
+        await db.Developers
+            .Where(d => d.TeamId == teamId)
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.TeamId, (Guid?)null), ct);
+
+        await DeleteTeamProjectAsync(team.Id, team.ProjectId, ct);
+        await tx.CommitAsync(ct);
+        return true;
     }
 }

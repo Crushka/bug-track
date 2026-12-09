@@ -7,11 +7,13 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BugTrack.Api.Controllers;
 
+public sealed record QaReviewRequest(bool Accepted, string? Reason, DateTime? NewDeadline);
+
 [ApiController]
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/projects/{projectId:guid}/tickets")]
-public sealed class ProjectTicketsController(ProjectTicketService tickets) : ControllerBase
+public sealed class ProjectTicketsController(ProjectTicketService tickets, TicketFixService fixes) : ControllerBase
 {
     [HttpGet("{ticketId:guid}")]
     public async Task<IActionResult> GetDetails(Guid projectId, Guid ticketId, CancellationToken ct)
@@ -37,6 +39,54 @@ public sealed class ProjectTicketsController(ProjectTicketService tickets) : Con
         return preview && TicketDetailsQuery.IsPreviewable(file.MimeType)
             ? File(file.Content, file.MimeType)
             : File(file.Content, "application/octet-stream", file.FileName);
+    }
+
+    [HttpGet("{ticketId:guid}/fixes/attachments/{attachmentId:guid}")]
+    public async Task<IActionResult> GetFixAttachment(
+        Guid projectId, Guid ticketId, Guid attachmentId, [FromQuery] bool preview, CancellationToken ct)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var qaId))
+            return Unauthorized();
+
+        var file = await tickets.GetFixFileAsync(projectId, ticketId, attachmentId, qaId, ct);
+        if (file is null) return NotFound();
+
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return preview && TicketDetailsQuery.IsPreviewable(file.MimeType)
+            ? File(file.Content, file.MimeType)
+            : File(file.Content, "application/octet-stream", file.FileName);
+    }
+
+    [HttpPost("{ticketId:guid}/fixes/{fixId:guid}/qa-review")]
+    [Consumes("application/json")]
+    public async Task<IActionResult> QaReview(
+        Guid projectId,
+        Guid ticketId,
+        Guid fixId,
+        [FromBody] QaReviewRequest request,
+        CancellationToken ct)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var qaId))
+            return Unauthorized();
+
+        var status = await fixes.ReviewByQaAsync(
+            projectId, ticketId, fixId, qaId, request.Accepted, request.Reason, request.NewDeadline, ct);
+
+        return status switch
+        {
+            ReviewFixStatus.Reviewed => NoContent(),
+            ReviewFixStatus.NotFound => NotFound(new { message = "Тикет или фикс не найден." }),
+            ReviewFixStatus.Forbidden => Forbid(),
+            ReviewFixStatus.InvalidInput =>
+                BadRequest(new { message = "Слишком длинный комментарий." }),
+            ReviewFixStatus.InvalidDeadline =>
+                BadRequest(new { message = "При отклонении укажите корректный новый дедлайн не в прошлом." }),
+            ReviewFixStatus.InvalidState =>
+                Conflict(new { message = "Тикет не ожидает проверки тестировщика." }),
+            ReviewFixStatus.AlreadyReviewed =>
+                Conflict(new { message = "Этот фикс уже проверен тестировщиком." }),
+            _ => throw new InvalidOperationException()
+        };
     }
 
     [HttpPost]

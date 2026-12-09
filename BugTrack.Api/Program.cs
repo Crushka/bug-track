@@ -28,6 +28,8 @@ builder.Services.AddScoped<ProjectService>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<TeamQueryService>();
 builder.Services.AddScoped<TeamMembershipService>();
+builder.Services.AddScoped<TicketFixService>();
+builder.Services.AddScoped<DeadlineProposalService>();
 
 builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
