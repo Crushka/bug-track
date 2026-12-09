@@ -443,6 +443,10 @@ a {
     color: var(--color-muted);
 }
 
+.ticket {
+    text-decoration: none;
+}
+
 .project-repository-link {
     color: var(--color-primary);
     overflow-wrap: anywhere;

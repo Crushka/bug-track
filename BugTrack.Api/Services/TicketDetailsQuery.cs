@@ -124,7 +124,7 @@ internal static class TicketDetailsQuery
             developerId.HasValue && ticket.Status == TicketStatus.Open && ticket.Reservation is null,
             reservedByMe && ticket.Status == TicketStatus.Reserved,
             ticket.Status.ToString(),
-            fixSubmissions,
+            ticket.FixSubmissions,
             deadlineProposal is null ? 1 : 0,
             deadlineProposal?.IsPending == true ? deadlineProposal.Details : null);
     }
