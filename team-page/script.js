@@ -40,11 +40,17 @@ function reservationLabel(member) {
     return member.isSelf ? "Зарезервировано вами" : `Зарезервировано: ${member.name}`;
 }
 
-function renderMember(template, member) {
+function renderMember(template, member, confirmTransfer) {
     const block = template.content.firstElementChild.cloneNode(true);
     block.querySelector(".team-member-name").textContent = memberDisplayName(member);
     block.querySelector(".ticket-more").href =
         `tickets.html?member=${encodeURIComponent(member.id)}`;
+
+    if (confirmTransfer && !member.isSelf && !member.isCaptain) {
+        const button = block.querySelector(".team-transfer");
+        button.hidden = false;
+        button.addEventListener("click", () => confirmTransfer(member));
+    }
 
     const list = block.querySelector(".team-ticket-grid");
     appendTickets(list, member.reservedTickets, reservationLabel(member));
@@ -60,6 +66,7 @@ function renderMember(template, member) {
 function enableLeaveButton(teamId) {
     const button = document.querySelector(".team-leave");
     const status = document.querySelector("#team-leave-status");
+    button.hidden = false;
     button.disabled = false;
 
     button.addEventListener("click", async () => {
@@ -82,6 +89,75 @@ function enableLeaveButton(teamId) {
     });
 }
 
+function enableCaptainActions(teamId) {
+    const teamUrl = `/api/teams/${encodeURIComponent(teamId)}`;
+    const dismissButton = document.querySelector("#team-dismiss");
+    const dialog = document.querySelector("#team-action-dialog");
+    const form = document.querySelector("#team-action-form");
+    const cancel = document.querySelector("#team-action-cancel");
+    const submit = form.querySelector("[type=submit]");
+    const status = document.querySelector("#team-action-status");
+    let newLeaderId = null;
+
+    function openConfirmation(member) {
+        newLeaderId = member?.id ?? null;
+        const title = member ? "Назначить капитаном" : "Распустить команду";
+        document.querySelector("#team-action-title").textContent = title;
+        document.querySelector("#team-action-description").textContent = member
+            ? `Передать полномочия участнику «${member.name}»? Вы останетесь в команде разработчиком.`
+            : "Команда, проект, тикеты и чат будут удалены. Распустить команду?";
+        submit.textContent = title;
+        status.textContent = "";
+        dialog.showModal();
+    }
+
+    dismissButton.hidden = false;
+    dismissButton.addEventListener("click", () => openConfirmation());
+    cancel.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("cancel", event => {
+        if (submit.disabled) event.preventDefault();
+    });
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (submit.disabled) return;
+
+        submit.disabled = true;
+        cancel.disabled = true;
+        status.textContent = newLeaderId ? "Передаём полномочия…" : "Распускаем команду…";
+        try {
+            const response = newLeaderId
+                ? await fetch(`${teamUrl}/leader`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ newLeaderId }),
+                })
+                : await fetch(teamUrl, { method: "DELETE" });
+
+            if (response.status === 401) {
+                window.location.replace("/workspace");
+                return;
+            }
+            if (!response.ok) {
+                const error = await response.json().catch(() => null);
+                status.textContent = error?.message ?? (response.status === 403
+                    ? "Это действие доступно капитану команды."
+                    : "Не удалось выполнить действие. Попробуйте ещё раз.");
+                return;
+            }
+            dialog.close();
+            if (newLeaderId) window.location.reload();
+            else window.location.replace("/workspace");
+        } catch {
+            status.textContent = "Не удалось связаться с сервером. Попробуйте ещё раз.";
+        } finally {
+            submit.disabled = false;
+            cancel.disabled = false;
+        }
+    });
+
+    return openConfirmation;
+}
+
 async function renderTeamPage(template) {
     const status = document.querySelector("#team-load-status");
     try {
@@ -90,11 +166,12 @@ async function renderTeamPage(template) {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
         const team = await response.json();
-        if (typeof team.inviteCode === "string" && team.inviteCode) {
+        const isCaptain = team.captain?.isSelf === true;
+        if (isCaptain && typeof team.inviteCode === "string" && team.inviteCode) {
             const inviteButton = document.querySelector("#team-invite-code");
             inviteButton.querySelector(".invite-code-value").textContent = team.inviteCode;
             enableInviteCodeCopy(inviteButton);
-            inviteButton.hidden = false;
+            document.querySelector("#team-invite").hidden = false;
         }
 
         const captain = document.querySelector("#captain-member");
@@ -103,12 +180,13 @@ async function renderTeamPage(template) {
             : "Капитан команды отсутствует.");
 
         const members = document.querySelector("#team-members-list");
-        members.replaceChildren(...team.members.map(member => renderMember(template, member)));
+        const confirmTransfer = isCaptain ? enableCaptainActions(team.teamId) : null;
+        members.replaceChildren(...team.members.map(member => renderMember(template, member, confirmTransfer)));
         if (team.members.length === 0) {
             members.textContent = "В команде пока нет других участников.";
         }
 
-        enableLeaveButton(team.teamId);
+        if (!isCaptain) enableLeaveButton(team.teamId);
         status.textContent = "";
     } catch {
         status.textContent = "Не удалось загрузить команду.";
