@@ -36,9 +36,6 @@ namespace BugTrack.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<Guid?>("FixSubmissionId")
-                        .HasColumnType("uuid");
-
                     b.Property<Guid?>("MessageId")
                         .HasColumnType("uuid");
 
@@ -58,15 +55,13 @@ namespace BugTrack.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("FixSubmissionId");
-
                     b.HasIndex("MessageId");
 
                     b.HasIndex("TicketId");
 
                     b.ToTable("Attachments", t =>
                         {
-                            t.HasCheckConstraint("CK_Attachment_SingleOwner", "num_nonnulls(\"MessageId\", \"TicketId\", \"FixSubmissionId\") = 1");
+                            t.HasCheckConstraint("CK_Attachment_SingleOwner", "num_nonnulls(\"MessageId\", \"TicketId\") = 1");
 
                             t.HasCheckConstraint("CK_Attachment_SizeBytes", " \"SizeBytes\" >= 0 ");
                         });
@@ -182,10 +177,6 @@ namespace BugTrack.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasColumnType("text");
-
                     b.Property<Guid>("DeveloperId")
                         .HasColumnType("uuid");
 
@@ -293,6 +284,49 @@ namespace BugTrack.Api.Migrations
                     b.HasIndex("TesterId");
 
                     b.ToTable("Projects");
+                });
+
+            modelBuilder.Entity("BugTrack.Api.Entities.RegistrationInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("IssuedByAdminId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RegisteredUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IssuedByAdminId");
+
+                    b.HasIndex("RegisteredUserId")
+                        .IsUnique();
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.ToTable("RegistrationInvitations");
                 });
 
             modelBuilder.Entity("BugTrack.Api.Entities.Reservation", b =>
@@ -409,6 +443,9 @@ namespace BugTrack.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("DeactivatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Discriminator")
                         .IsRequired()
                         .HasMaxLength(13)
@@ -464,6 +501,13 @@ namespace BugTrack.Api.Migrations
                     b.HasDiscriminator().HasValue("QAReview");
                 });
 
+            modelBuilder.Entity("BugTrack.Api.Entities.Admin", b =>
+                {
+                    b.HasBaseType("BugTrack.Api.Entities.User");
+
+                    b.HasDiscriminator().HasValue("Admin");
+                });
+
             modelBuilder.Entity("BugTrack.Api.Entities.Developer", b =>
                 {
                     b.HasBaseType("BugTrack.Api.Entities.User");
@@ -485,11 +529,6 @@ namespace BugTrack.Api.Migrations
 
             modelBuilder.Entity("BugTrack.Api.Entities.Attachment", b =>
                 {
-                    b.HasOne("BugTrack.Api.Entities.FixSubmission", "FixSubmission")
-                        .WithMany("Attachments")
-                        .HasForeignKey("FixSubmissionId")
-                        .OnDelete(DeleteBehavior.Cascade);
-
                     b.HasOne("BugTrack.Api.Entities.Message", "Message")
                         .WithMany("Attachments")
                         .HasForeignKey("MessageId")
@@ -499,8 +538,6 @@ namespace BugTrack.Api.Migrations
                         .WithMany("Attachments")
                         .HasForeignKey("TicketId")
                         .OnDelete(DeleteBehavior.Cascade);
-
-                    b.Navigation("FixSubmission");
 
                     b.Navigation("Message");
 
@@ -622,6 +659,24 @@ namespace BugTrack.Api.Migrations
                     b.Navigation("Tester");
                 });
 
+            modelBuilder.Entity("BugTrack.Api.Entities.RegistrationInvitation", b =>
+                {
+                    b.HasOne("BugTrack.Api.Entities.Admin", "IssuedByAdmin")
+                        .WithMany()
+                        .HasForeignKey("IssuedByAdminId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BugTrack.Api.Entities.User", "RegisteredUser")
+                        .WithOne()
+                        .HasForeignKey("BugTrack.Api.Entities.RegistrationInvitation", "RegisteredUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("IssuedByAdmin");
+
+                    b.Navigation("RegisteredUser");
+                });
+
             modelBuilder.Entity("BugTrack.Api.Entities.Reservation", b =>
                 {
                     b.HasOne("BugTrack.Api.Entities.Developer", "AssignedBy")
@@ -726,8 +781,6 @@ namespace BugTrack.Api.Migrations
 
             modelBuilder.Entity("BugTrack.Api.Entities.FixSubmission", b =>
                 {
-                    b.Navigation("Attachments");
-
                     b.Navigation("Reviews");
                 });
 

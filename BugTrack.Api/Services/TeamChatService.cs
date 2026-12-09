@@ -108,14 +108,19 @@ public sealed class TeamChatService(ApplicationDbContext db)
             });
         }
 
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await TeamMembershipLocks.LockTeamAsync(db, teamId, ct);
+        await TeamMembershipLocks.LockUserAsync(db, userId, ct);
 
         var memberIds = await db.Developers
-            .Where(d => d.TeamId == teamId || (d.LedTeam != null && d.LedTeam.Id == teamId))
-            .Select(d => d.Id)
+            .Where(developer => developer.DeactivatedAt == null
+                && (developer.TeamId == teamId
+                    || (developer.LedTeam != null && developer.LedTeam.Id == teamId)))
+            .Select(developer => developer.Id)
             .ToListAsync(ct);
-        if (!memberIds.Remove(userId)) return SendChatResult.ChatUnavailable;
+
+        if (!memberIds.Remove(userId))
+            return SendChatResult.ChatUnavailable;
 
         var chatId = await FindChatIdAsync(teamId, ct);
         if (chatId is null)
@@ -143,7 +148,7 @@ public sealed class TeamChatService(ApplicationDbContext db)
             await UpdateChatNotificationsAsync(memberIds, message.SentAt, ct);
 
         await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
+        await transaction.CommitAsync(ct);
         return SendChatResult.Sent;
     }
 

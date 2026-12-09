@@ -9,7 +9,9 @@ public class ApplicationDbContext : DbContext
     public DbSet<User> Users { get; set; }
     public DbSet<QA> QAs { get; set; }
     public DbSet<Developer> Developers { get; set; }
-
+    public DbSet<Admin> Admins { get; set; }
+    public DbSet<RegistrationInvitation> RegistrationInvitations { get; set; }
+    
     public DbSet<FixReview> FixReviews { get; set; }
     public DbSet<QAReview> QAReviews { get; set; }
     public DbSet<LeadReview> LeadReviews { get; set; }

@@ -12,7 +12,7 @@ public class AttachmentConfiguration : IEntityTypeConfiguration<Attachment>
         {
             t.HasCheckConstraint(
                 "CK_Attachment_SingleOwner",
-                """num_nonnulls("MessageId", "TicketId", "FixSubmissionId") = 1"""
+                """num_nonnulls("MessageId", "TicketId") = 1"""
             );
             t.HasCheckConstraint(
                 "CK_Attachment_SizeBytes",

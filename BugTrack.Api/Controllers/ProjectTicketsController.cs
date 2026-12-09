@@ -41,22 +41,6 @@ public sealed class ProjectTicketsController(ProjectTicketService tickets, Ticke
             : File(file.Content, "application/octet-stream", file.FileName);
     }
 
-    [HttpGet("{ticketId:guid}/fixes/attachments/{attachmentId:guid}")]
-    public async Task<IActionResult> GetFixAttachment(
-        Guid projectId, Guid ticketId, Guid attachmentId, [FromQuery] bool preview, CancellationToken ct)
-    {
-        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var qaId))
-            return Unauthorized();
-
-        var file = await tickets.GetFixFileAsync(projectId, ticketId, attachmentId, qaId, ct);
-        if (file is null) return NotFound();
-
-        Response.Headers["X-Content-Type-Options"] = "nosniff";
-        return preview && TicketDetailsQuery.IsPreviewable(file.MimeType)
-            ? File(file.Content, file.MimeType)
-            : File(file.Content, "application/octet-stream", file.FileName);
-    }
-
     [HttpPost("{ticketId:guid}/fixes/{fixId:guid}/qa-review")]
     [Consumes("application/json")]
     public async Task<IActionResult> QaReview(

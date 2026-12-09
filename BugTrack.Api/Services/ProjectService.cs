@@ -62,7 +62,7 @@ public sealed class ProjectService(ApplicationDbContext db)
             .Include(d => d.LedTeam)
             .SingleOrDefaultAsync(d => d.Id == userId, ct);
 
-        if (developer is null)
+        if (developer is null || !developer.IsActive())
             return new CreateProjectResult(CreateProjectStatus.Forbidden);
 
         if (developer.TeamId is not null || developer.LedTeam is not null)
@@ -134,7 +134,7 @@ public sealed class ProjectService(ApplicationDbContext db)
             .Include(member => member.LedTeam)
             .SingleOrDefaultAsync(member => member.Id == userId, ct);
 
-        if (developer is null)
+        if (developer is null || !developer.IsActive())
             return new JoinProjectResult(JoinProjectStatus.Forbidden);
 
         if (developer.TeamId is not null || developer.LedTeam is not null)

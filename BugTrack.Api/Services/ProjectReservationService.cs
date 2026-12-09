@@ -24,17 +24,24 @@ public sealed class ProjectReservationService(ApplicationDbContext db)
     private async Task<ProjectReservationResult> ChangeAsync(
         Guid projectId, Guid qaId, Guid? testerId, CancellationToken ct)
     {
-        if (!await db.QAs.AnyAsync(qa => qa.Id == qaId, ct))
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await TeamMembershipLocks.LockUserAsync(db, qaId, ct);
+
+        if (!await db.QAs.AnyAsync(qa => qa.Id == qaId && qa.DeactivatedAt == null, ct))
             return ProjectReservationResult.Forbidden;
 
-        var project = db.Projects.Where(p => p.Id == projectId);
+        var project = db.Projects.Where(candidate => candidate.Id == projectId);
 
         var updated = await project
-            .Where(p => p.TesterId == null || p.TesterId == qaId)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(p => p.TesterId, testerId), ct);
+            .Where(candidate => candidate.TesterId == null || candidate.TesterId == qaId)
+            .ExecuteUpdateAsync(setters =>
+                setters.SetProperty(candidate => candidate.TesterId, testerId), ct);
 
         if (updated > 0)
+        {
+            await tx.CommitAsync(ct);
             return ProjectReservationResult.Updated;
+        }
 
         return await project.AnyAsync(ct)
             ? ProjectReservationResult.Occupied

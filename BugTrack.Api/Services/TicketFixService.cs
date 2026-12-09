@@ -5,16 +5,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BugTrack.Api.Services;
 
-public sealed record FixUpload(
-    string FileName, string ContentType, long Size, Func<Stream> OpenReadStream);
-
 public enum SubmitFixStatus
 {
     Submitted,
     NotFound,
     Forbidden,
     InvalidInput,
-    InvalidAttachments,
     InvalidState
 }
 
@@ -36,40 +32,19 @@ public enum ReviewFixStatus
 
 public sealed class TicketFixService(ApplicationDbContext db)
 {
-    public const int MaxFiles = 4;
-    public const int MaxFileSize = 5 * 1024 * 1024;
-    public const int MaxRequestBytes = 21 * 1024 * 1024;
-
     public async Task<SubmitFixResult> SubmitFixAsync(
         Guid ticketId,
         Guid developerId,
         string? commitUrl,
-        string? description,
-        IReadOnlyList<FixUpload> uploads,
         CancellationToken ct)
     {
         var trimmedUrl = commitUrl?.Trim() ?? "";
-        var trimmedDesc = description?.Trim() ?? "";
 
         if (trimmedUrl.Length is 0 or > 500
-            || trimmedDesc.Length is 0 or > 2000
             || !Uri.TryCreate(trimmedUrl, UriKind.Absolute, out var uri)
             || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
             return new(SubmitFixStatus.InvalidInput);
-        }
-
-        if (uploads.Count > MaxFiles)
-            return new(SubmitFixStatus.InvalidAttachments);
-
-        var attachments = new List<Attachment>();
-        foreach (var upload in uploads)
-        {
-            var attachment = await ReadAttachmentAsync(upload, ct);
-            if (attachment is null)
-                return new(SubmitFixStatus.InvalidAttachments);
-
-            attachments.Add(attachment);
         }
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -97,6 +72,11 @@ public sealed class TicketFixService(ApplicationDbContext db)
         if (ticket.Status != TicketStatus.Reserved)
             return new(SubmitFixStatus.InvalidState);
 
+        var developerName = await db.Developers
+            .Where(d => d.Id == developerId)
+            .Select(d => d.Name)
+            .SingleAsync(ct);
+
         var isLeader = team.LeaderId == developerId;
         var nextStatus = isLeader ? TicketStatus.QAReview : TicketStatus.LeadReview;
 
@@ -104,17 +84,31 @@ public sealed class TicketFixService(ApplicationDbContext db)
         {
             TicketId = ticket.Id,
             DeveloperId = developerId,
-            CommitUrl = trimmedUrl,
-            Description = trimmedDesc,
-            Attachments = attachments
+            CommitUrl = trimmedUrl
         };
 
         db.FixSubmissions.Add(submission);
         ticket.Status = nextStatus;
 
-        var reviewerId = isLeader ? ticket.Project.TesterId : team.LeaderId;
-        if (reviewerId is Guid recipientId)
-            db.Notifications.Add(NotificationService.CreateSolutionSubmitted(recipientId, ticket.Id));
+        if (isLeader)
+        {
+            if (ticket.Project.TesterId is Guid testerId)
+            {
+                db.Notifications.Add(NotificationService.Create(
+                    testerId,
+                    NotificationType.Team,
+                    $"Капитан {developerName} отправил фикс по тикету «{ticket.Name}» на проверку.",
+                    ticket.Id));
+            }
+        }
+        else
+        {
+            db.Notifications.Add(NotificationService.Create(
+                team.LeaderId,
+                NotificationType.Team,
+                $"Разработчик {developerName} отправил фикс по тикету «{ticket.Name}» на проверку.",
+                ticket.Id));
+        }
 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -186,7 +180,13 @@ public sealed class TicketFixService(ApplicationDbContext db)
                 ticket.Id));
 
             if (ticket.Project.TesterId is Guid testerId)
-                db.Notifications.Add(NotificationService.CreateSolutionSubmitted(testerId, ticket.Id));
+            {
+                db.Notifications.Add(NotificationService.Create(
+                    testerId,
+                    NotificationType.Team,
+                    $"Фикс по тикету «{ticket.Name}» прошёл проверку капитана и ожидает тестирования.",
+                    ticket.Id));
+            }
         }
         else
         {
@@ -313,35 +313,4 @@ public sealed class TicketFixService(ApplicationDbContext db)
         DateTimeKind.Local => dt.ToUniversalTime(),
         _ => DateTime.SpecifyKind(dt, DateTimeKind.Utc)
     };
-
-    private static async Task<Attachment?> ReadAttachmentAsync(
-        FixUpload upload, CancellationToken ct)
-    {
-        var fileName = Path.GetFileName((upload.FileName ?? "").Replace('\\', '/'));
-        var contentType = upload.ContentType ?? "";
-        var isImage = contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
-        var isText = fileName.EndsWith(".txt", StringComparison.OrdinalIgnoreCase);
-
-        if ((!isImage && !isText)
-            || fileName.Length is 0 or > 255
-            || fileName is "." or ".."
-            || fileName.Any(char.IsControl)
-            || upload.Size is <= 0 or > MaxFileSize)
-        {
-            return null;
-        }
-
-        var content = new byte[(int)upload.Size];
-        await using var stream = upload.OpenReadStream();
-        await stream.ReadExactlyAsync(content, ct);
-
-        return new Attachment
-        {
-            FileName = fileName,
-            StorageKey = Guid.NewGuid().ToString("N"),
-            MimeType = isImage ? contentType : "text/plain",
-            SizeBytes = content.Length,
-            Content = content
-        };
-    }
 }

@@ -13,11 +13,9 @@ public sealed record TicketFixReviewDetails(
 public sealed record TicketFixSubmissionDetails(
     Guid Id,
     string CommitUrl,
-    string Description,
     DateTime SubmittedAt,
     Guid DeveloperId,
     string DeveloperName,
-    IReadOnlyList<TicketAttachmentDetails> Attachments,
     TicketFixReviewDetails? LeadReview,
     TicketFixReviewDetails? QaReview);
 
@@ -78,28 +76,20 @@ internal static class TicketDetailsQuery
                 FixSubmissions = item.FixSubmissions
                     .OrderByDescending(fs => fs.SubmittedAt)
                     .ThenByDescending(fs => fs.Id)
-                    .Select(fs => new
-                    {
+                    .Select(fs => new TicketFixSubmissionDetails(
                         fs.Id,
                         fs.CommitUrl,
-                        fs.Description,
                         fs.SubmittedAt,
                         fs.DeveloperId,
-                        DeveloperName = fs.Developer.Name,
-                        Attachments = fs.Attachments
-                            .Where(a => a.Content != null)
-                            .OrderBy(a => a.FileName).ThenBy(a => a.Id)
-                            .Select(a => new { a.Id, a.FileName, a.MimeType })
-                            .ToList(),
-                        LeadReview = fs.Reviews.OfType<LeadReview>()
+                        fs.Developer.Name,
+                        fs.Reviews.OfType<LeadReview>()
                             .Select(lr => new TicketFixReviewDetails(
                                 lr.Id, lr.Decision.ToString(), lr.Reason, lr.ReviewedAt, lr.Reviewer.Name))
                             .FirstOrDefault(),
-                        QaReview = fs.Reviews.OfType<QAReview>()
+                        fs.Reviews.OfType<QAReview>()
                             .Select(qr => new TicketFixReviewDetails(
                                 qr.Id, qr.Decision.ToString(), qr.Reason, qr.ReviewedAt, qr.Reviewer.Name))
-                            .FirstOrDefault()
-                    })
+                            .FirstOrDefault()))
                     .ToList()
             })
             .SingleOrDefaultAsync(ct);
@@ -120,17 +110,6 @@ internal static class TicketDetailsQuery
             .FirstOrDefaultAsync(ct);
 
         var reservedByMe = developerId.HasValue && ticket.Reservation?.AssigneeId == developerId;
-        var fixSubmissions = ticket.FixSubmissions.Select(fs => new TicketFixSubmissionDetails(
-            fs.Id,
-            fs.CommitUrl,
-            fs.Description,
-            fs.SubmittedAt,
-            fs.DeveloperId,
-            fs.DeveloperName,
-            fs.Attachments.Select(a => new TicketAttachmentDetails(
-                a.Id, a.FileName, IsPreviewable(a.MimeType))).ToArray(),
-            fs.LeadReview,
-            fs.QaReview)).ToArray();
 
         return new TicketDetails(
             ticket.Name,
@@ -154,15 +133,6 @@ internal static class TicketDetailsQuery
         IQueryable<Ticket> tickets, Guid ticketId, Guid attachmentId, CancellationToken ct) =>
         tickets.Where(ticket => ticket.Id == ticketId)
             .SelectMany(ticket => ticket.Attachments)
-            .Where(file => file.Id == attachmentId && file.Content != null)
-            .Select(file => new TicketAttachmentFile(file.FileName, file.MimeType, file.Content!))
-            .SingleOrDefaultAsync(ct);
-
-    public static Task<TicketAttachmentFile?> GetFixFileAsync(
-        IQueryable<Ticket> tickets, Guid ticketId, Guid attachmentId, CancellationToken ct) =>
-        tickets.Where(ticket => ticket.Id == ticketId)
-            .SelectMany(ticket => ticket.FixSubmissions)
-            .SelectMany(fs => fs.Attachments)
             .Where(file => file.Id == attachmentId && file.Content != null)
             .Select(file => new TicketAttachmentFile(file.FileName, file.MimeType, file.Content!))
             .SingleOrDefaultAsync(ct);

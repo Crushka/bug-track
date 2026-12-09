@@ -115,40 +115,68 @@ public static class DevelopmentDataSeeder
     }
     
     public static void SeedFreeDevelopers(
-    ApplicationDbContext db,
-    IPasswordHasher<User> passwordHasher,
-    string testPassword)
-{
-    var accounts = new[]
+        ApplicationDbContext db,
+        IPasswordHasher<User> passwordHasher,
+        string testPassword)
     {
-        (Login: "test-dev-free-1", Name: "Олег Новиков"),
-        (Login: "test-dev-free-2", Name: "Дарья Волкова")
-    };
-
-    var logins = accounts.Select(a => a.Login).ToArray();
-    var existingLogins = db.Users
-        .Where(u => logins.Contains(u.Login))
-        .Select(u => u.Login)
-        .ToHashSet();
-
-    var added = false;
-    foreach (var account in accounts)
-    {
-        if (existingLogins.Contains(account.Login))
-            continue;
-
-        var developer = new Developer
+        var accounts = new[]
         {
-            Login = account.Login,
-            Name = account.Name,
-            PasswordHash = ""
+            (Login: "test-dev-free-1", Name: "Олег Новиков"),
+            (Login: "test-dev-free-2", Name: "Дарья Волкова")
         };
-        developer.PasswordHash = passwordHasher.HashPassword(developer, testPassword);
-        db.Developers.Add(developer);
-        added = true;
+
+        var logins = accounts.Select(a => a.Login).ToArray();
+        var existingLogins = db.Users
+            .Where(u => logins.Contains(u.Login))
+            .Select(u => u.Login)
+            .ToHashSet();
+
+        var added = false;
+        foreach (var account in accounts)
+        {
+            if (existingLogins.Contains(account.Login))
+                continue;
+
+            var developer = new Developer
+            {
+                Login = account.Login,
+                Name = account.Name,
+                PasswordHash = ""
+            };
+            developer.PasswordHash = passwordHasher.HashPassword(developer, testPassword);
+            db.Developers.Add(developer);
+            added = true;
+        }
+
+        if (added)
+            db.SaveChanges();
     }
 
-    if (added)
+    public static void SeedAdmin(
+        ApplicationDbContext db,
+        IPasswordHasher<User> passwordHasher,
+        string login,
+        string name,
+        string password)
+    {
+        var existingUser = db.Users.SingleOrDefault(user => user.Login == login);
+
+        if (existingUser is Admin)
+            return;
+
+        if (existingUser is not null)
+            throw new InvalidOperationException("Логин локального администратора уже занят.");
+
+        var admin = new Admin
+        {
+            Login = login,
+            Name = name,
+            PasswordHash = ""
+        };
+
+        admin.PasswordHash = passwordHasher.HashPassword(admin, password);
+
+        db.Admins.Add(admin);
         db.SaveChanges();
-}
+    }
 }

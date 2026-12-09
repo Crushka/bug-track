@@ -8,6 +8,8 @@ namespace BugTrack.Api.Controllers;
 public sealed record LeadReviewRequest(bool Accepted, string Reason = "");
 public sealed record CreateDeadlineProposalRequest(DateTime? NewDeadline, string? Reason);
 
+public sealed record SubmitFixRequest(string? CommitUrl);
+
 [ApiController]
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -65,32 +67,16 @@ public sealed class DeveloperTicketsController(
         return ServeAttachment(file, preview);
     }
 
-    [HttpGet("fixes/attachments/{attachmentId:guid}")]
-    public async Task<IActionResult> GetFixAttachment(
-        Guid ticketId, Guid attachmentId, [FromQuery] bool preview, CancellationToken ct)
-    {
-        if (!TryGetDeveloperId(out var developerId)) return Unauthorized();
-        var file = await tickets.GetFixFileAsync(ticketId, attachmentId, developerId, ct);
-        return ServeAttachment(file, preview);
-    }
-
     [HttpPost("fixes")]
-    [Consumes("multipart/form-data")]
-    [RequestSizeLimit(TicketFixService.MaxRequestBytes)]
+    [Consumes("application/json")]
     public async Task<IActionResult> SubmitFix(
         Guid ticketId,
-        [FromForm] string? commitUrl,
-        [FromForm] string? description,
-        [FromForm] List<IFormFile>? files,
+        [FromBody] SubmitFixRequest request,
         CancellationToken ct)
     {
         if (!TryGetDeveloperId(out var developerId)) return Unauthorized();
 
-        var uploads = files?.Select(f => new FixUpload(
-            f.FileName, f.ContentType, f.Length, f.OpenReadStream)).ToArray() ?? [];
-
-        var result = await fixes.SubmitFixAsync(
-            ticketId, developerId, commitUrl, description, uploads, ct);
+        var result = await fixes.SubmitFixAsync(ticketId, developerId, request.CommitUrl, ct);
 
         return result.Status switch
         {
@@ -102,9 +88,7 @@ public sealed class DeveloperTicketsController(
             SubmitFixStatus.NotFound => NotFound(new { message = "Багтикет не найден." }),
             SubmitFixStatus.Forbidden => Forbid(),
             SubmitFixStatus.InvalidInput =>
-                BadRequest(new { message = "Укажите корректную ссылку на коммит и описание фикса." }),
-            SubmitFixStatus.InvalidAttachments =>
-                BadRequest(new { message = "Можно прикрепить до 4 изображений или TXT-файлов до 5 МБ." }),
+                BadRequest(new { message = "Укажите корректную ссылку на коммит." }),
             SubmitFixStatus.InvalidState =>
                 Conflict(new { message = "Багтикет уже на проверке или закрыт." }),
             _ => throw new InvalidOperationException()

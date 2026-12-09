@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Регистрация — BugTrack</title>
+    <link rel="stylesheet" href="/main-style.css">
+    <link rel="stylesheet" href="/autoriztion/autorization.css">
+    <style>
+        .registration-page {
+            gap: 10px;
+        }
+
+        .registration-page main {
+            width: min(100%, 436px);
+            min-height: 0;
+            padding: 24px clamp(20px, 5vw, 50px) 23px;
+        }
+
+        .registration-page #auth-title {
+            margin-bottom: 25px;
+            font-weight: 400;
+        }
+
+        .registration-fields {
+            display: grid;
+            min-width: 0;
+            gap: 15px;
+            padding: 0;
+            border: 0;
+        }
+
+        .registration-fields > :nth-child(3) {
+            margin-top: 15px;
+        }
+
+        .registration-fields #sign-btn {
+            justify-self: center;
+            width: auto;
+            margin-top: 10px;
+        }
+
+        .registration-fields #sign-btn:disabled {
+            cursor: default;
+            opacity: .6;
+        }
+
+        .registration-fields[hidden] {
+            display: none;
+        }
+    </style>
+    <script defer src="/registration/script.js"></script>
+</head>
+<body class="registration-page">
+    <header>
+        <span id="logo-text">BugTrack</span>
+        <img src="/assets/bugtrack.svg" width="46" height="46" alt="">
+    </header>
+    <main>
+        <section class="auth" aria-labelledby="auth-title">
+            <h1 id="auth-title">Регистрация</h1>
+            <form id="registration-form" method="post">
+                <fieldset class="registration-fields" disabled>
+                    <div class="form-field">
+                        <label for="name">Имя</label>
+                        <input id="name" name="name" autocomplete="name"
+                               placeholder="Введите ваше имя" required>
+                    </div>
+                    <div class="form-field">
+                        <label for="login">Логин</label>
+                        <input id="login" name="login" autocomplete="username"
+                               placeholder="Придумайте логин" required>
+                    </div>
+                    <div class="form-field">
+                        <label for="password">Пароль</label>
+                        <input id="password" name="password" type="password"
+                               autocomplete="new-password" placeholder="Придумайте пароль" required>
+                    </div>
+                    <div class="form-field">
+                        <label for="password-confirmation">Повторите пароль</label>
+                        <input id="password-confirmation" name="passwordConfirmation" type="password"
+                               autocomplete="new-password" placeholder="Повторите пароль" required>
+                    </div>
+                    <button id="sign-btn" type="submit">Зарегистрироваться</button>
+                </fieldset>
+                <p id="login-error" role="status">Проверяем приглашение…</p>
+            </form>
+            <a id="login-link" href="/autoriztion/autorization.html" hidden>Перейти ко входу</a>
+        </section>
+    </main>
+</body>
+</html>
