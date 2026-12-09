@@ -1,5 +1,6 @@
 using BugTrack.Api.Data;
 using BugTrack.Api.Entities;
+using BugTrack.Api.Entities.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace BugTrack.Api.Services;
@@ -107,6 +108,15 @@ public sealed class TeamChatService(ApplicationDbContext db)
             });
         }
 
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await TeamMembershipLocks.LockTeamAsync(db, teamId, ct);
+
+        var memberIds = await db.Developers
+            .Where(d => d.TeamId == teamId || (d.LedTeam != null && d.LedTeam.Id == teamId))
+            .Select(d => d.Id)
+            .ToListAsync(ct);
+        if (!memberIds.Remove(userId)) return SendChatResult.ChatUnavailable;
+
         var chatId = await FindChatIdAsync(teamId, ct);
         if (chatId is null)
         {
@@ -120,16 +130,39 @@ public sealed class TeamChatService(ApplicationDbContext db)
             if (chatId is null) return SendChatResult.ChatUnavailable;
         }
 
-        db.Messages.Add(new Message
+        var message = new Message
         {
             ChatId = chatId.Value,
             AuthorId = userId,
             Text = text,
             Attachments = attachments
-        });
+        };
+        db.Messages.Add(message);
+
+        if (memberIds.Count > 0)
+            await UpdateChatNotificationsAsync(memberIds, message.SentAt, ct);
 
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return SendChatResult.Sent;
+    }
+
+    private async Task UpdateChatNotificationsAsync(IReadOnlyCollection<Guid> recipientIds, DateTime sentAt,
+        CancellationToken ct)
+    {
+        var chatNotifications = db.Notifications
+            .Where(n => n.Type == NotificationType.ChatMessage && recipientIds.Contains(n.RecipientId));
+
+        await chatNotifications.ExecuteUpdateAsync(setters => setters.SetProperty(n => n.CreatedAt, sentAt), ct);
+        var notifiedIds = await chatNotifications.Select(n => n.RecipientId).ToListAsync(ct);
+
+        foreach (var recipientId in recipientIds.Except(notifiedIds))
+        {
+            var notification = NotificationService.Create(recipientId, NotificationType.ChatMessage,
+                "Новое сообщение в чате");
+            notification.CreatedAt = sentAt;
+            db.Notifications.Add(notification);
+        }
     }
 
     private Task<Guid?> FindChatIdAsync(Guid teamId, CancellationToken ct) =>

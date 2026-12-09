@@ -7,14 +7,20 @@
 </button>
 
 <div id="notification-box" role="region" aria-label="Уведомления" aria-hidden="true" inert>
-    <p class="notification-loading">Загрузка уведомлений…</p>
+    <div id="notification-list">
+        <p class="notification-loading">Загрузка уведомлений…</p>
+    </div>
+    <p id="notification-status" role="status"></p>
 </div>
 
 <template id="notification-card-template">
     <div class="notification">
         <div class="notification-icon" aria-hidden="true"></div>
         <div class="not-info">
-            <p class="notification-description"></p>
+            <div class="notification-heading">
+                <p class="notification-description"></p>
+                <button class="notification-remove" type="button" aria-label="Удалить уведомление">×</button>
+            </div>
             <div class="notification-details">
                 <a hidden>Подробнее</a>
                 <time hidden></time>
@@ -24,6 +30,10 @@
 </template>
 
 <template id="notification-icons">
+    <svg id="notification-icon-chatMessage" width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M35 19C35 26.18 28.28 32 20 32C17.79 32 15.69 31.59 13.8 30.85L5 34L7.89 26.63C6.07 24.48 5 21.84 5 19C5 11.82 11.72 6 20 6C28.28 6 35 11.82 35 19Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M13 19H13.01M20 19H20.01M27 19H27.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </svg>
     <svg id="notification-icon-team" width="40" height="40" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <rect x="3" y="3" width="30" height="30" rx="15" fill="var(--color-primary)"/>
         <path d="M23.7225 16.71L21.42 23.625H14.58L12.2775 16.71L18 12.705L23.7225 16.71ZM10.5 16.125L13.5 25.125H22.5L25.5 16.125L18 10.875L10.5 16.125Z" fill="var(--color-white)"/>

@@ -142,6 +142,7 @@ public sealed class DeadlineProposalService(ApplicationDbContext db)
         var proposal = await db.DeadlineChangeRequests
             .Include(d => d.Ticket)
                 .ThenInclude(t => t.Project)
+                    .ThenInclude(p => p.Team)
             .Include(d => d.Ticket)
                 .ThenInclude(t => t.Reservations.Where(r => r.EndedAt == null))
             .SingleOrDefaultAsync(d => d.Id == proposalId && d.Ticket.ProjectId == projectId, ct);
@@ -176,11 +177,11 @@ public sealed class DeadlineProposalService(ApplicationDbContext db)
 
             case DeadlineProposalDecisionAction.Reject:
                 proposal.Status = RequestStatus.Rejected;
-                AddNotifications(
-                    recipients,
+                db.Notifications.Add(NotificationService.Create(
+                    proposal.Ticket.Project.Team.LeaderId,
                     NotificationType.Rejected,
-                    $"Тестировщик отклонил запрос на перенос дедлайна по тикету «{proposal.Ticket.Name}».",
-                    proposal.TicketId);
+                    "Предложение по дедлайну отклонено",
+                    proposal.TicketId));
                 break;
 
             case DeadlineProposalDecisionAction.CustomDeadline:

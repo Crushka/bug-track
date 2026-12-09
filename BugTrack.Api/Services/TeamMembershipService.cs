@@ -27,6 +27,10 @@ public sealed class TeamMembershipService(ApplicationDbContext db)
             return false;
         }
 
+        await db.Notifications
+            .Where(n => n.Type == NotificationType.ChatMessage && n.RecipientId == userId)
+            .ExecuteDeleteAsync(ct);
+
         if (team.LeaderId == userId)
         {
             var successorId = await db.Developers
@@ -151,6 +155,11 @@ public sealed class TeamMembershipService(ApplicationDbContext db)
             .Where(d => d.TeamId == teamId && d.Id != leaderId)
             .Select(d => d.Id)
             .ToListAsync(ct);
+
+        await db.Notifications
+            .Where(n => n.Type == NotificationType.ChatMessage
+                && (n.RecipientId == leaderId || memberIds.Contains(n.RecipientId)))
+            .ExecuteDeleteAsync(ct);
 
         foreach (var memberId in memberIds)
         {

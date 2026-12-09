@@ -69,7 +69,8 @@ const loadSharedComponent = (mountSelector, fileName, toggleSelector, panelSelec
         .catch((error) => console.error(error));
 };
 
-let notificationsLoading = false;
+let notificationsRefresh = null;
+const deletingNotificationIds = new Set();
 
 const notificationDateFormat = new Intl.DateTimeFormat("ru-RU", {
     day: "2-digit",
@@ -78,13 +79,17 @@ const notificationDateFormat = new Intl.DateTimeFormat("ru-RU", {
     minute: "2-digit",
 });
 
-function renderNotification({ type, description, title, createdAt, readAt, url }, template, icons) {
+function renderNotification({ id, type, description, title, createdAt, url }, template, icons) {
     const row = template.content.firstElementChild.cloneNode(true);
     row.dataset.type = type ?? "";
-    row.toggleAttribute("data-unread", readAt === null);
     row.querySelector(".notification-description").textContent = description ?? title ?? "";
 
-    const icon = icons.content.getElementById(`notification-icon-${type}`);
+    const removeButton = row.querySelector(".notification-remove");
+    removeButton.dataset.notificationId = id;
+    removeButton.disabled = deletingNotificationIds.has(id);
+
+    const iconType = type === "solutionSubmitted" ? "chatMessage" : type;
+    const icon = icons.content.getElementById(`notification-icon-${iconType}`);
     if (icon) {
         const svg = icon.cloneNode(true);
         svg.removeAttribute("id");
@@ -117,14 +122,20 @@ function renderNotification({ type, description, title, createdAt, readAt, url }
     return row;
 }
 
-async function refreshNotifications() {
-    const panel = document.querySelector("#notification-box");
+function refreshNotifications() {
+    notificationsRefresh ??= loadNotificationList().finally(() => {
+        notificationsRefresh = null;
+    });
+    return notificationsRefresh;
+}
+
+async function loadNotificationList() {
+    const list = document.querySelector("#notification-list");
     const badge = document.querySelector("#unread-count");
     const template = document.querySelector("#notification-card-template");
     const icons = document.querySelector("#notification-icons");
 
-    if (!panel || !template || !icons || notificationsLoading) return;
-    notificationsLoading = true;
+    if (!list || !template || !icons) return;
 
     try {
         const response = await fetch("/api/notifications", { cache: "no-store" });
@@ -132,18 +143,49 @@ async function refreshNotifications() {
 
         const { items, unreadCount } = await response.json();
         const rows = items.map(item => renderNotification(item, template, icons));
-        panel.replaceChildren(...(rows.length ? rows : ["Уведомлений пока нет"]));
+        list.replaceChildren(...(rows.length ? rows : ["Уведомлений пока нет"]));
 
         if (badge) {
             badge.textContent = String(unreadCount);
             badge.hidden = !Number.isInteger(unreadCount) || unreadCount <= 0;
         }
     } catch (error) {
-        const status = panel.querySelector(".notification-loading");
+        const status = list.querySelector(".notification-loading");
         if (status) status.textContent = "Не удалось загрузить уведомления";
         console.warn("Не удалось обновить уведомления", error);
+    }
+}
+
+async function deleteNotification(button) {
+    const id = button.dataset.notificationId;
+    if (!id || deletingNotificationIds.has(id)) return;
+
+    const panel = button.closest("#notification-box");
+    const status = panel.querySelector("#notification-status");
+    const restoreFocus = document.activeElement === button;
+    deletingNotificationIds.add(id);
+    button.disabled = true;
+    status.textContent = "";
+
+    try {
+        const response = await fetch(`/api/notifications/${encodeURIComponent(id)}`, { method: "DELETE" });
+        if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`);
+
+        await notificationsRefresh;
+        await refreshNotifications();
+    } catch (error) {
+        status.textContent = "Не удалось удалить уведомление. Попробуйте ещё раз.";
+        console.warn("Не удалось удалить уведомление", error);
     } finally {
-        notificationsLoading = false;
+        deletingNotificationIds.delete(id);
+        const currentButton = Array.from(panel.querySelectorAll(".notification-remove"))
+            .find(item => item.dataset.notificationId === id);
+        if (currentButton) currentButton.disabled = false;
+
+        if (restoreFocus && document.activeElement === document.body && !panel.inert) {
+            const nextButton = currentButton ?? panel.querySelector(".notification-remove:not(:disabled)");
+            (nextButton ?? document.querySelector("#notification-btn"))?.focus();
+        }
     }
 }
 
@@ -151,6 +193,10 @@ function startNotifications(mount) {
     refreshNotifications();
 
     mount.querySelector("#notification-btn").addEventListener("click", refreshNotifications);
+    mount.querySelector("#notification-list").addEventListener("click", event => {
+        const button = event.target.closest(".notification-remove");
+        if (button) void deleteNotification(button);
+    });
 
     setInterval(() => {
         if (!document.hidden) refreshNotifications();

@@ -97,11 +97,6 @@ public sealed class TicketFixService(ApplicationDbContext db)
         if (ticket.Status != TicketStatus.Reserved)
             return new(SubmitFixStatus.InvalidState);
 
-        var developerName = await db.Developers
-            .Where(d => d.Id == developerId)
-            .Select(d => d.Name)
-            .SingleAsync(ct);
-
         var isLeader = team.LeaderId == developerId;
         var nextStatus = isLeader ? TicketStatus.QAReview : TicketStatus.LeadReview;
 
@@ -117,25 +112,9 @@ public sealed class TicketFixService(ApplicationDbContext db)
         db.FixSubmissions.Add(submission);
         ticket.Status = nextStatus;
 
-        if (isLeader)
-        {
-            if (ticket.Project.TesterId is Guid testerId)
-            {
-                db.Notifications.Add(NotificationService.Create(
-                    testerId,
-                    NotificationType.Team,
-                    $"Капитан {developerName} отправил фикс по тикету «{ticket.Name}» на проверку.",
-                    ticket.Id));
-            }
-        }
-        else
-        {
-            db.Notifications.Add(NotificationService.Create(
-                team.LeaderId,
-                NotificationType.Team,
-                $"Разработчик {developerName} отправил фикс по тикету «{ticket.Name}» на проверку.",
-                ticket.Id));
-        }
+        var reviewerId = isLeader ? ticket.Project.TesterId : team.LeaderId;
+        if (reviewerId is Guid recipientId)
+            db.Notifications.Add(NotificationService.CreateSolutionSubmitted(recipientId, ticket.Id));
 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -210,13 +189,7 @@ public sealed class TicketFixService(ApplicationDbContext db)
                 ticket.Id));
 
             if (ticket.Project.TesterId is Guid testerId)
-            {
-                db.Notifications.Add(NotificationService.Create(
-                    testerId,
-                    NotificationType.Team,
-                    $"Фикс по тикету «{ticket.Name}» прошёл проверку капитана и ожидает тестирования.",
-                    ticket.Id));
-            }
+                db.Notifications.Add(NotificationService.CreateSolutionSubmitted(testerId, ticket.Id));
         }
         else
         {
