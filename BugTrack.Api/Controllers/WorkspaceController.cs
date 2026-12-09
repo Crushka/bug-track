@@ -54,6 +54,7 @@ public sealed class WorkspaceController(
             profile.Name,
             profile.Role,
             dashboard.ProjectName,
+            dashboard.RepositoryUrl,
             dashboard.DeveloperCount,
             dashboard.ReservedTickets,
             dashboard.FreeTickets

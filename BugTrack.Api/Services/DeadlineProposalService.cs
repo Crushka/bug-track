@@ -14,7 +14,7 @@ public enum CreateDeadlineProposalStatus
     InvalidDeadline,
     TicketClosed,
     NoAssignedTester,
-    PendingAlreadyExists
+    AttemptAlreadyUsed
 }
 
 public sealed record CreateDeadlineProposalResult(
@@ -80,11 +80,11 @@ public sealed class DeadlineProposalService(ApplicationDbContext db)
         if (ticket.Project.TesterId is not Guid testerId)
             return new(CreateDeadlineProposalStatus.NoAssignedTester);
 
-        var hasPending = await db.DeadlineChangeRequests
-            .AnyAsync(d => d.TicketId == ticketId && d.Status == RequestStatus.Pending, ct);
+        var hasPreviousProposal = await db.DeadlineChangeRequests
+            .AnyAsync(d => d.TicketId == ticketId, ct);
 
-        if (hasPending)
-            return new(CreateDeadlineProposalStatus.PendingAlreadyExists);
+        if (hasPreviousProposal)
+            return new(CreateDeadlineProposalStatus.AttemptAlreadyUsed);
 
         var proposal = new DeadlineChangeRequest
         {

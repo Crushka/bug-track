@@ -9,7 +9,7 @@ public abstract class FixReview
     public ReviewDecision Decision { get; set; }
         = ReviewDecision.Pending;
 
-    public string? Reason { get; set; }
+    public string Reason { get; set; } = string.Empty;
 
     public DateTime? ReviewedAt { get; set; }
 
