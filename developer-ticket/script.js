@@ -30,8 +30,7 @@ const ticketEditAddFiles = document.querySelector("#ticket-edit-add-files");
 const ticketEditFileTemplate = document.querySelector("#ticket-edit-file-template");
 const ticketEditFileFeedback = document.querySelector("#ticket-edit-file-feedback");
 const attachmentsByEditRow = new WeakMap();
-const localAttachmentUrls = [];
-const ticketEditPreview = document.querySelector("#ticket-edit-preview");
+const ticketEditStatus = document.querySelector("#ticket-edit-status");
 const ticketEditError = document.querySelector("#ticket-edit-error");
 const solutionSection = document.querySelector(".ticket-view-solution");
 const solutionHeading = document.querySelector("#ticket-solution-heading");
@@ -66,7 +65,7 @@ let reviewPending = false;
 let solutionPending = false;
 let reservationPending = false;
 let ticketEditValues = null;
-let serverTicketDeadline = "";
+let ticketEditPending = false;
 let qaDeadlineProposal = null;
 let deadlineDecisionPending = false;
 const ticketDeadlineFormat = new Intl.DateTimeFormat("ru-RU", {
@@ -110,21 +109,18 @@ function renderTicketAttachments(attachments) {
     document.querySelector("#ticket-attachments-empty").hidden = attachments.length > 0;
     images.replaceChildren();
     files.replaceChildren();
-    localAttachmentUrls.forEach(url => URL.revokeObjectURL(url));
-    localAttachmentUrls.length = 0;
 
-    for (const { id, fileName, canPreview, file } of attachments) {
+    for (const { id, fileName, canPreview } of attachments) {
         const item = document.createElement("li");
         const link = document.createElement("a");
-        const fileUrl = file ? URL.createObjectURL(file) : `${ticketViewUrl}/attachments/${encodeURIComponent(id)}`;
-        if (file) localAttachmentUrls.push(fileUrl);
+        const fileUrl = `${ticketViewUrl}/attachments/${encodeURIComponent(id)}`;
         link.href = fileUrl;
         link.download = fileName;
         item.append(link);
 
         if (canPreview) {
             const image = document.createElement("img");
-            image.src = file ? fileUrl : `${fileUrl}?preview=true`;
+            image.src = `${fileUrl}?preview=true`;
             image.alt = fileName;
             image.loading = "lazy";
             link.append(image);
@@ -258,7 +254,7 @@ async function updateTicketActions(ticket, solution) {
     reviewActions.hidden = false;
 }
 
-async function loadDeveloperTicket() {
+function resetTicketActions() {
     reviewUrl = null;
     reviewActions.hidden = true;
     solutionButton.hidden = true;
@@ -268,6 +264,28 @@ async function loadDeveloperTicket() {
     renderCaptainDeadlineProposal(null);
     qaDeadlineProposal = null;
     viewDeadlineProposal.disabled = true;
+}
+
+async function renderLoadedTicket(ticket) {
+    ticketEditValues = ticket;
+    renderTicketFields(ticket);
+    renderTicketAttachments(ticket.attachments);
+    renderTicketState(ticket);
+    const solution = ticket.fixSubmissions?.[0];
+    renderTicketSolution(ticket, solution);
+    ticketLoadStatus.hidden = true;
+    ticketDetails.hidden = false;
+
+    try {
+        await updateTicketActions(ticket, solution);
+    } catch (error) {
+        console.error("Не удалось проверить доступные действия для тикета", error);
+    }
+}
+
+async function loadDeveloperTicket() {
+    resetTicketActions();
+    ticketEditStatus.textContent = "";
     if (!ticketViewUrl) {
         ticketLoadStatus.textContent = "Выберите багтикет на странице проекта.";
         return false;
@@ -287,23 +305,7 @@ async function loadDeveloperTicket() {
         }
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
-        const ticket = await response.json();
-        ticketEditValues = ticket;
-        serverTicketDeadline = ticket.deadline;
-        ticketEditPreview.textContent = "";
-        renderTicketFields(ticket);
-
-        renderTicketAttachments(ticket.attachments);
-        renderTicketState(ticket);
-        const solution = ticket.fixSubmissions?.[0];
-        renderTicketSolution(ticket, solution);
-        ticketLoadStatus.hidden = true;
-        ticketDetails.hidden = false;
-        try {
-            await updateTicketActions(ticket, solution);
-        } catch (error) {
-            console.error("Не удалось проверить доступные действия для тикета", error);
-        }
+        await renderLoadedTicket(await response.json());
         return true;
     } catch (error) {
         ticketLoadStatus.hidden = false;
@@ -372,13 +374,14 @@ ticketEditButton.addEventListener("click", () => {
     priority.value = ticketEditValues.priority;
     deadline.value = ticketEditValues.deadline;
     const today = new Date().toISOString().slice(0, 10);
-    deadline.min = serverTicketDeadline < today ? serverTicketDeadline : today;
+    deadline.min = ticketEditValues.deadline < today ? ticketEditValues.deadline : today;
     ticketEditSteps.replaceChildren();
     ticketEditValues.reproSteps.forEach(appendTicketEditStep);
     ticketEditFileList.replaceChildren();
     ticketEditValues.attachments.forEach(appendTicketEditAttachment);
     ticketEditFileFeedback.textContent = "";
     ticketEditError.textContent = "";
+    ticketEditStatus.textContent = "";
     ticketEditDialog.showModal();
 });
 
@@ -397,8 +400,7 @@ ticketEditFileInput.addEventListener("change", () => {
             continue;
         }
 
-        const canPreview = /^image\/(png|jpeg|gif|webp|avif|bmp)$/i.test(file.type);
-        appendTicketEditAttachment({ fileName: file.name, canPreview, file });
+        appendTicketEditAttachment({ fileName: file.name, file });
     }
     ticketEditFileFeedback.textContent = hasUnsupportedFiles
         ? "Можно прикреплять только изображения и файлы .txt."
@@ -407,16 +409,19 @@ ticketEditFileInput.addEventListener("change", () => {
 });
 
 document.querySelector("#ticket-edit-cancel").addEventListener("click", () => ticketEditDialog.close());
+ticketEditDialog.addEventListener("cancel", event => {
+    if (ticketEditPending) event.preventDefault();
+});
 ticketEditAddStep.addEventListener("click", () => {
     ticketEditError.textContent = "";
     appendTicketEditStep().focus();
 });
 ticketEditForm.addEventListener("input", () => { ticketEditError.textContent = ""; });
-ticketEditForm.addEventListener("submit", event => {
+ticketEditForm.addEventListener("submit", async event => {
     event.preventDefault();
-    if (ticketEditButton.disabled) return;
+    if (ticketEditPending || ticketEditButton.disabled || !ticketViewProjectId || !ticketViewUrl || !ticketEditValues) return;
 
-    const { name, description, priority, deadline } = ticketEditForm.elements;
+    const { name, description, deadline } = ticketEditForm.elements;
     const stepInputs = Array.from(ticketEditSteps.querySelectorAll("input"));
     const emptyField = [name, description, ...stepInputs].find(input => !input.value.trim());
     if (emptyField) {
@@ -430,24 +435,72 @@ ticketEditForm.addEventListener("submit", event => {
         return;
     }
     const today = new Date().toISOString().slice(0, 10);
-    if (deadline.value !== serverTicketDeadline && deadline.value < today) {
+    if (deadline.value !== ticketEditValues.deadline && deadline.value < today) {
         ticketEditError.textContent = "Выберите дедлайн не раньше сегодняшнего дня.";
         deadline.focus();
         return;
     }
 
-    ticketEditValues = {
-        name: name.value.trim(),
-        description: description.value.trim(),
-        priority: Number(priority.value),
-        deadline: deadline.value,
-        reproSteps: stepInputs.map(input => input.value.trim()),
-        attachments: Array.from(ticketEditFileList.children, row => attachmentsByEditRow.get(row)),
-    };
-    renderTicketFields(ticketEditValues);
-    renderTicketAttachments(ticketEditValues.attachments);
-    ticketEditDialog.close();
-    ticketEditPreview.textContent = "Предпросмотр правок. При обновлении страницы вернутся данные сервера.";
+    const body = new FormData(ticketEditForm);
+    body.set("name", name.value.trim());
+    body.set("description", description.value.trim());
+    body.delete("reproSteps");
+    for (const input of stepInputs) body.append("reproSteps", input.value.trim());
+
+    const retainedIds = new Set();
+    for (const row of ticketEditFileList.children) {
+        const attachment = attachmentsByEditRow.get(row);
+        if (attachment.file) body.append("files", attachment.file);
+        else retainedIds.add(attachment.id);
+    }
+    for (const { id } of ticketEditValues.attachments) {
+        if (!retainedIds.has(id)) body.append("removeAttachmentIds", id);
+    }
+
+    ticketEditPending = true;
+    const controls = ticketEditForm.querySelectorAll("button, input, select, textarea");
+    controls.forEach(control => { control.disabled = true; });
+    const submit = ticketEditForm.querySelector('[type="submit"]');
+    submit.textContent = "Сохраняем…";
+    ticketEditError.textContent = "";
+
+    try {
+        const response = await fetch(ticketViewUrl, { method: "PATCH", body });
+        if (response.status === 401) {
+            window.location.replace("/workspace");
+            return;
+        }
+        if (!response.ok) {
+            const error = await response.json().catch(() => null);
+            const messages = {
+                403: "Редактировать тикет может тестировщик, который зарезервировал проект.",
+                413: "Размер вложений превышает допустимый.",
+            };
+            ticketEditError.textContent = error?.message ?? messages[response.status]
+                ?? Object.values(error?.errors ?? {}).flat()[0]
+                ?? "Не удалось сохранить изменения. Попробуйте ещё раз.";
+            return;
+        }
+
+        const updatedTicket = await response.json().catch(() => null);
+        ticketEditDialog.close();
+        if (updatedTicket) {
+            resetTicketActions();
+            await renderLoadedTicket(updatedTicket);
+        } else if (!await loadDeveloperTicket()) {
+            ticketEditStatus.textContent = "Изменения сохранены. Обновите страницу для проверки.";
+            return;
+        }
+        ticketEditStatus.textContent = "Изменения сохранены.";
+        if (!ticketEditButton.disabled) ticketEditButton.focus();
+    } catch (error) {
+        ticketEditError.textContent = "Не удалось сохранить изменения. Попробуйте ещё раз.";
+        console.error("Не удалось сохранить изменения тикета", error);
+    } finally {
+        ticketEditPending = false;
+        controls.forEach(control => { control.disabled = false; });
+        submit.textContent = "Сохранить";
+    }
 });
 
 function showDeadlineDecisionFeedback(message = "") {

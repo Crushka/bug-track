@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Багтикет — BugTrack</title>
     <link rel="stylesheet" href="../main-style.css">
-    <link rel="stylesheet" href="style.css?v=reservation-row">
+    <link rel="stylesheet" href="style.css?v=ticket-save">
 </head>
 <body class="app-page developer-ticket-page">
     <header class="app-header">
@@ -40,7 +40,7 @@
             </div>
         </div>
         <p id="ticket-load-status" role="status">Загружаем багтикет…</p>
-        <p id="ticket-edit-preview" role="status"></p>
+        <p id="ticket-edit-status" role="status"></p>
 
         <div class="ticket-view-details" id="ticket-details" hidden>
             <p class="ticket-view-priority" id="ticket-priority"></p>
@@ -110,10 +110,9 @@
         </form>
     </dialog>
 
-    <dialog class="ticket-review-dialog ticket-edit-dialog" id="ticket-edit-dialog" aria-labelledby="ticket-edit-title" aria-describedby="ticket-edit-note">
+    <dialog class="ticket-review-dialog ticket-edit-dialog" id="ticket-edit-dialog" aria-labelledby="ticket-edit-title">
         <form id="ticket-edit-form">
             <h2 id="ticket-edit-title">Редактирование багтикета</h2>
-            <p id="ticket-edit-note">Правки будут видны в карточке до обновления страницы.</p>
             <div class="ticket-review-field">
                 <label for="ticket-edit-name">Название тикета</label>
                 <input id="ticket-edit-name" name="name" type="text" maxlength="120" required autofocus>
@@ -153,7 +152,7 @@
             <p id="ticket-edit-error" role="alert"></p>
             <div class="ticket-view-solution-actions">
                 <button class="ticket-qa-button ticket-qa-reject" id="ticket-edit-cancel" type="button">Отмена</button>
-                <button class="ticket-qa-button ticket-qa-accept" type="submit">Применить</button>
+                <button class="ticket-qa-button ticket-qa-accept" type="submit">Сохранить</button>
             </div>
         </form>
     </dialog>
@@ -266,6 +265,6 @@
     </template>
 
     <script src="../main_script.js"></script>
-    <script src="script.js?v=captain-actions"></script>
+    <script src="script.js?v=ticket-save"></script>
 </body>
 </html>

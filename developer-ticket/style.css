@@ -488,12 +488,6 @@ body.app-page.developer-ticket-page {
     box-shadow: 4px 4px 13px rgb(0 0 0 / 25%);
 }
 
-#ticket-edit-note {
-    margin-top: 8px;
-    color: var(--color-muted);
-    text-align: center;
-}
-
 .ticket-edit-group {
     min-width: 0;
     padding: 0;
@@ -563,7 +557,7 @@ body.app-page.developer-ticket-page {
     color: var(--color-error);
 }
 
-#ticket-edit-preview:not(:empty) {
+#ticket-edit-status:not(:empty) {
     margin-inline: 10px;
     color: var(--color-muted);
 }
