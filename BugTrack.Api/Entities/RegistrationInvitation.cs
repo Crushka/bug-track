@@ -40,4 +40,9 @@ public sealed class RegistrationInvitation
     public Guid? RegisteredUserId { get; private set; }
 
     public User? RegisteredUser { get; private set; }
+
+    public bool IsValid(DateTime atUtc) =>
+        UsedAt is null
+        && RegisteredUserId is null
+        && atUtc < ExpiresAt;
 }
