@@ -13,4 +13,9 @@ public abstract class User
     public DateTime? DeactivatedAt { get; private set; }
 
     public bool IsActive() => DeactivatedAt is null;
+
+    public void Deactivate(DateTime atUtc)
+    {
+        DeactivatedAt ??= atUtc;
+    }
 }

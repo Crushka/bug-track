@@ -1,10 +1,10 @@
 using BugTrack.Api.Data;
 using BugTrack.Api.Entities;
 using BugTrack.Api.Services;
+using BugTrack.Api.Authorization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using BugTrack.Api.Authorization;
 using Microsoft.AspNetCore.Authorization;
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
@@ -34,11 +34,16 @@ builder.Services.AddScoped<IAuthorizationHandler, AdminAuthorizationHandler>();
 builder.Services.AddScoped<IAdminProjectQueryService, AdminProjectQueryService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IRegistrationInvitationService, RegistrationInvitationService>();
+builder.Services.AddScoped<IAccountDeactivationService, AccountDeactivationService>();
+builder.Services.AddScoped<ActiveAccountCookieValidator>();
 
 builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
+        options.Events.OnValidatePrincipal = context => context.HttpContext.RequestServices
+            .GetRequiredService<ActiveAccountCookieValidator>()
+            .ValidateAsync(context);
         options.LoginPath = "/autoriztion/autorization.html";
         options.Cookie.HttpOnly = true;
         options.Cookie.SecurePolicy = CookieSecurePolicy.Always;

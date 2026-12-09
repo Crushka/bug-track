@@ -67,11 +67,25 @@ public sealed class TeamMembershipService(ApplicationDbContext db)
         if (developer is null || (team.LeaderId != userId && developer.TeamId != team.Id))
             return ProjectMemberRemovalResult.MemberNotFound;
 
-        if (team.LeaderId == userId)
+        await RemoveDeveloperFromTeamAsync(team, developer, orderSuccessorsById, ct);
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return ProjectMemberRemovalResult.Removed;
+    }
+
+    internal async Task RemoveDeveloperFromTeamAsync(
+        Team team,
+        Developer developer,
+        bool orderSuccessorsById,
+        CancellationToken ct)
+    {
+        if (team.LeaderId == developer.Id)
         {
             var candidates = db.Developers.Where(member =>
                 member.TeamId == team.Id
-                && member.Id != userId
+                && member.Id != developer.Id
                 && member.DeactivatedAt == null);
 
             var orderedCandidates = orderSuccessorsById
@@ -85,9 +99,7 @@ public sealed class TeamMembershipService(ApplicationDbContext db)
             if (successorId is null)
             {
                 await DeleteTeamProjectAsync(team.Id, team.ProjectId, ct);
-                await tx.CommitAsync(ct);
-
-                return ProjectMemberRemovalResult.Removed;
+                return;
             }
 
             team.LeaderId = successorId.Value;
@@ -99,7 +111,7 @@ public sealed class TeamMembershipService(ApplicationDbContext db)
         var reservations = await db.Reservations
             .Include(reservation => reservation.Ticket)
             .Where(reservation =>
-                reservation.AssigneeId == userId
+                reservation.AssigneeId == developer.Id
                 && reservation.EndedAt == null
                 && reservation.Ticket.ProjectId == team.ProjectId)
             .ToListAsync(ct);
@@ -113,11 +125,6 @@ public sealed class TeamMembershipService(ApplicationDbContext db)
             if (reservation.Ticket.Status == TicketStatus.Reserved)
                 reservation.Ticket.Status = TicketStatus.Open;
         }
-
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-
-        return ProjectMemberRemovalResult.Removed;
     }
 
     private async Task DeleteTeamProjectAsync(Guid teamId, Guid projectId, CancellationToken ct)

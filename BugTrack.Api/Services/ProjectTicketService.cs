@@ -29,14 +29,16 @@ public sealed class ProjectTicketService(ApplicationDbContext db)
     public async Task<CreateTicketResult> CreateAsync(
         Guid projectId, Guid authorId, CreateTicketCommand command, CancellationToken ct)
     {
-        if (!await db.QAs.AnyAsync(qa => qa.Id == authorId, ct))
-            return new(CreateTicketStatus.Forbidden);
-
         var steps = command.ReproSteps.Select(step => step?.Trim() ?? "").ToList();
         if (steps.Count == 0 || steps.Any(step => step.Length is 0 or > 120))
             return new(CreateTicketStatus.InvalidSteps);
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        await TeamMembershipLocks.LockUserAsync(db, authorId, ct);
+
+        if (!await db.QAs.AnyAsync(qa => qa.Id == authorId && qa.DeactivatedAt == null, ct))
+            return new(CreateTicketStatus.Forbidden);
 
         var projects = await db.Projects
             .FromSql($"""
