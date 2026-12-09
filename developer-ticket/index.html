@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Багтикет — BugTrack</title>
     <link rel="stylesheet" href="../main-style.css">
-    <link rel="stylesheet" href="style.css?v=ticket-edit-files">
+    <link rel="stylesheet" href="style.css?v=reservation-row">
 </head>
 <body class="app-page developer-ticket-page">
     <header class="app-header">
@@ -83,14 +83,32 @@
                     <button class="ticket-qa-button ticket-qa-deadline button" id="view-ticket-deadline-proposal" type="button" aria-haspopup="dialog" aria-controls="ticket-deadline-proposal-dialog" data-qa-only disabled>Посмотреть предложение по дедлайну</button>
                     <p class="ticket-review-feedback" id="ticket-deadline-decision-result" role="status" data-qa-only hidden></p>
                 </div>
-                <div class="ticket-view-reservation">
-                    <p id="ticket-reservation-status" role="status"></p>
-                    <button id="reserve-ticket" type="button" disabled>Зарезервировать баг</button>
-                    <button id="release-ticket" type="button" hidden disabled>Снять резервацию</button>
+                <div class="ticket-view-reservation-area">
+                    <button class="ticket-qa-button" id="assign-ticket" type="button" aria-haspopup="dialog" aria-controls="assign-ticket-dialog" hidden disabled>Назначить ответственного</button>
+                    <div class="ticket-view-reservation">
+                        <p id="ticket-reservation-status" role="status" tabindex="-1"></p>
+                        <button id="reserve-ticket" type="button" disabled>Зарезервировать баг</button>
+                        <button id="release-ticket" type="button" hidden disabled>Снять резервацию</button>
+                    </div>
                 </div>
             </footer>
         </div>
     </main>
+
+    <dialog class="ticket-review-dialog" id="assign-ticket-dialog" aria-labelledby="assign-ticket-title">
+        <form id="assign-ticket-form">
+            <h2 id="assign-ticket-title">Назначить ответственного</h2>
+            <div class="ticket-review-field">
+                <label for="assign-ticket-member">Разработчик</label>
+                <select id="assign-ticket-member" name="assigneeId" required disabled></select>
+            </div>
+            <p class="ticket-review-feedback" id="assign-ticket-feedback" role="status"></p>
+            <div class="ticket-view-solution-actions">
+                <button class="ticket-qa-button ticket-qa-reject" id="assign-ticket-cancel" type="button" autofocus>Отмена</button>
+                <button class="ticket-qa-button ticket-qa-accept" id="assign-ticket-confirm" type="submit" disabled>Назначить</button>
+            </div>
+        </form>
+    </dialog>
 
     <dialog class="ticket-review-dialog ticket-edit-dialog" id="ticket-edit-dialog" aria-labelledby="ticket-edit-title" aria-describedby="ticket-edit-note">
         <form id="ticket-edit-form">
@@ -248,6 +266,6 @@
     </template>
 
     <script src="../main_script.js"></script>
-    <script src="script.js?v=ticket-edit-files"></script>
+    <script src="script.js?v=captain-actions"></script>
 </body>
 </html>

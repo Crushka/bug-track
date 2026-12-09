@@ -10,6 +10,13 @@ const ticketLoadStatus = document.querySelector("#ticket-load-status");
 const ticketReserveButton = document.querySelector("#reserve-ticket");
 const ticketReleaseButton = document.querySelector("#release-ticket");
 const ticketReservationStatus = document.querySelector("#ticket-reservation-status");
+const assignTicketButton = document.querySelector("#assign-ticket");
+const assignTicketDialog = document.querySelector("#assign-ticket-dialog");
+const assignTicketForm = document.querySelector("#assign-ticket-form");
+const assignTicketMember = document.querySelector("#assign-ticket-member");
+const assignTicketConfirm = document.querySelector("#assign-ticket-confirm");
+const assignTicketCancel = document.querySelector("#assign-ticket-cancel");
+const assignTicketFeedback = document.querySelector("#assign-ticket-feedback");
 const ticketChipIcon = document.querySelector("#ticket-chip-icon");
 const ticketEditButton = document.querySelector("#ticket-edit-button");
 const ticketEditDialog = document.querySelector("#ticket-edit-dialog");
@@ -57,6 +64,7 @@ const deadlineCustomDate = document.querySelector("#ticket-deadline-custom-date"
 let reviewUrl = null;
 let reviewPending = false;
 let solutionPending = false;
+let reservationPending = false;
 let ticketEditValues = null;
 let serverTicketDeadline = "";
 let qaDeadlineProposal = null;
@@ -74,7 +82,7 @@ if (ticketViewProjectId) {
     if (previousPage === "tickets.html") backLink.querySelector("span").textContent = "Назад к списку";
 }
 
-function renderTicketState({ reservedByMe, canReserve, canRelease, assigneeName }) {
+function renderTicketState({ reservedByMe, canReserve, canRelease, assigneeName, status }, isCaptain = false) {
     if (reservedByMe) {
         ticketReservationStatus.textContent = "Баг зарезервирован вами";
     } else if (assigneeName) {
@@ -87,10 +95,13 @@ function renderTicketState({ reservedByMe, canReserve, canRelease, assigneeName 
 
     ticketReserveButton.hidden = Boolean(ticketViewProjectId) || !canReserve;
     ticketReserveButton.disabled = ticketReserveButton.hidden;
-    if (ticketReleaseButton) {
-        ticketReleaseButton.hidden = Boolean(ticketViewProjectId) || !canRelease;
-        ticketReleaseButton.disabled = ticketReleaseButton.hidden;
-    }
+    const canReleaseOther = isCaptain && status === "Reserved" && Boolean(assigneeName);
+    ticketReleaseButton.hidden = Boolean(ticketViewProjectId) || !(canRelease || canReleaseOther);
+    ticketReleaseButton.disabled = ticketReleaseButton.hidden;
+    assignTicketButton.hidden = !isCaptain || status === "Closed";
+    assignTicketButton.disabled = assignTicketButton.hidden || !canReserve;
+    assignTicketButton.title = isCaptain && !canReserve ? "Назначить ответственного можно для свободного тикета" : "";
+    ticketReservationStatus.classList.toggle("ticket-assigned-status", isCaptain && Boolean(assigneeName) && !reservedByMe);
 }
 
 function renderTicketAttachments(attachments) {
@@ -223,7 +234,6 @@ async function submitTicketSolution(event) {
 async function updateTicketActions(ticket, solution) {
     const isQa = Boolean(ticketViewProjectId);
     const canReviewSolution = solution?.id && ticket.status === (isQa ? "QAReview" : "LeadReview");
-    if (!isQa && !canReviewSolution) return;
 
     const permissionUrl = isQa ? `/api/projects/${encodeURIComponent(ticketViewProjectId)}` : "/api/auth/me";
     const response = await fetch(permissionUrl, { cache: "no-store" });
@@ -237,6 +247,9 @@ async function updateTicketActions(ticket, solution) {
         ticketEditButton.disabled = false;
         qaDeadlineProposal = ticket.pendingDeadlineProposal;
         viewDeadlineProposal.disabled = false;
+    } else {
+        renderTicketState(ticket, true);
+        renderCaptainDeadlineProposal(ticket);
     }
     if (!canReviewSolution) return;
 
@@ -250,6 +263,9 @@ async function loadDeveloperTicket() {
     reviewActions.hidden = true;
     solutionButton.hidden = true;
     ticketEditButton.disabled = true;
+    assignTicketButton.hidden = true;
+    assignTicketButton.disabled = true;
+    renderCaptainDeadlineProposal(null);
     qaDeadlineProposal = null;
     viewDeadlineProposal.disabled = true;
     if (!ticketViewUrl) {
@@ -279,7 +295,6 @@ async function loadDeveloperTicket() {
 
         renderTicketAttachments(ticket.attachments);
         renderTicketState(ticket);
-        void renderCaptainDeadlineProposal(ticket);
         const solution = ticket.fixSubmissions?.[0];
         renderTicketSolution(ticket, solution);
         ticketLoadStatus.hidden = true;
@@ -287,7 +302,7 @@ async function loadDeveloperTicket() {
         try {
             await updateTicketActions(ticket, solution);
         } catch (error) {
-            console.error("Не удалось проверить доступ к проверке решения", error);
+            console.error("Не удалось проверить доступные действия для тикета", error);
         }
         return true;
     } catch (error) {
@@ -592,54 +607,113 @@ async function submitTicketReview(accepted) {
     }
 }
 
-async function changeTicketReservation(shouldReserve) {
-    const button = shouldReserve ? ticketReserveButton : ticketReleaseButton;
-    if (!ticketViewUrl || ticketViewProjectId || button.disabled) return;
+async function changeTicketReservation(shouldReserve, assigneeId = "") {
+    const button = assigneeId ? assignTicketConfirm : shouldReserve ? ticketReserveButton : ticketReleaseButton;
+    if (!ticketViewUrl || ticketViewProjectId || reservationPending || button.disabled) return;
+    if (assigneeId && assignTicketButton.disabled) return;
 
+    reservationPending = true;
     button.disabled = true;
-    ticketReservationStatus.textContent = shouldReserve ? "Резервируем баг…" : "Снимаем резервацию…";
+    const feedback = assigneeId ? assignTicketFeedback : ticketReservationStatus;
+    const failureMessage = assigneeId ? "Не удалось назначить ответственного."
+        : shouldReserve ? "Не удалось зарезервировать баг." : "Не удалось снять резервацию.";
+    feedback.textContent = assigneeId ? "Назначаем ответственного…"
+        : shouldReserve ? "Резервируем баг…" : "Снимаем резервацию…";
+    if (assigneeId) {
+        assignTicketMember.disabled = true;
+        assignTicketCancel.disabled = true;
+    }
+    let refreshed = false;
 
     try {
-        const response = await fetch(`${ticketViewUrl}/reservation`, {
+        const query = assigneeId ? `?${new URLSearchParams({ assigneeId })}` : "";
+        const response = await fetch(`${ticketViewUrl}/reservation${query}`, {
             method: shouldReserve ? "PUT" : "DELETE",
         });
         if (response.status === 401) {
             window.location.replace("/workspace");
             return;
         }
-        if (response.status === 409 || response.status === 404) {
-            renderTicketState({ canReserve: false });
-            solutionButton.hidden = true;
-            ticketReservationStatus.textContent = response.status === 404
-                ? "Багтикет больше недоступен."
-                : shouldReserve
-                    ? "Баг уже занят или недоступен для резервации."
-                    : "Резервацию этого багтикета сейчас нельзя снять.";
+        if (!response.ok) {
+            const error = await response.json().catch(() => null);
+            if ([403, 404, 409].includes(response.status)) {
+                refreshed = await loadDeveloperTicket();
+            }
+            const fallback = response.status === 403 ? "У вас нет доступа к этому действию." : failureMessage;
+            feedback.textContent = error?.message ?? fallback;
             return;
         }
-        if (response.status === 403 && !shouldReserve) {
-            renderTicketState({ canReserve: false });
-            solutionButton.hidden = true;
-            ticketReservationStatus.textContent = "Снять резервацию может только разработчик, за которым закреплён баг.";
-            return;
-        }
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
-        if (!await loadDeveloperTicket()) {
-            renderTicketState({ reservedByMe: shouldReserve, canReserve: !shouldReserve, canRelease: shouldReserve });
+        if (assigneeId) assignTicketDialog.close();
+        refreshed = await loadDeveloperTicket();
+        if (!refreshed) {
+            renderTicketState({ canReserve: false });
+            ticketReservationStatus.textContent = "Изменения сохранены. Обновите страницу для проверки статуса.";
+        } else {
+            const nextButton = shouldReserve ? ticketReleaseButton : ticketReserveButton;
+            (nextButton.hidden ? ticketReservationStatus : nextButton).focus();
         }
-        (shouldReserve ? ticketReleaseButton : ticketReserveButton)?.focus();
     } catch (error) {
-        ticketReservationStatus.textContent = shouldReserve
-            ? "Не удалось зарезервировать баг. Попробуйте ещё раз."
-            : "Не удалось снять резервацию. Попробуйте ещё раз.";
-        button.disabled = false;
+        feedback.textContent = `${failureMessage} Попробуйте ещё раз.`;
         console.error("Не удалось изменить резервацию багтикета", error);
+    } finally {
+        reservationPending = false;
+        if (assigneeId) {
+            assignTicketMember.disabled = assignTicketButton.disabled;
+            assignTicketConfirm.disabled = assignTicketButton.disabled;
+            assignTicketCancel.disabled = false;
+        } else if (!refreshed) {
+            button.disabled = button.hidden;
+        }
     }
 }
 
 ticketReserveButton.addEventListener("click", () => changeTicketReservation(true));
 ticketReleaseButton?.addEventListener("click", () => changeTicketReservation(false));
+
+assignTicketButton.addEventListener("click", async () => {
+    if (assignTicketButton.disabled || reservationPending) return;
+    assignTicketMember.replaceChildren(new Option("Выберите разработчика", ""));
+    assignTicketMember.disabled = true;
+    assignTicketConfirm.disabled = true;
+    assignTicketFeedback.textContent = "Загружаем участников команды…";
+    assignTicketDialog.showModal();
+
+    try {
+        const response = await fetch("/api/teams/current", { cache: "no-store" });
+        if (response.status === 401) {
+            window.location.replace("/workspace");
+            return;
+        }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const team = await response.json();
+        if (!assignTicketDialog.open) return;
+        if (!team.captain?.isSelf) {
+            assignTicketFeedback.textContent = "Назначить ответственного может капитан команды.";
+            return;
+        }
+        for (const member of team.members) {
+            assignTicketMember.add(new Option(member.name, member.id));
+        }
+        assignTicketMember.disabled = team.members.length === 0;
+        assignTicketFeedback.textContent = team.members.length ? "" : "В команде пока нет других разработчиков.";
+        if (team.members.length) assignTicketMember.focus();
+    } catch {
+        assignTicketFeedback.textContent = "Не удалось загрузить участников команды.";
+    }
+});
+
+assignTicketMember.addEventListener("change", () => {
+    assignTicketConfirm.disabled = !assignTicketMember.value;
+});
+assignTicketCancel.addEventListener("click", () => assignTicketDialog.close());
+assignTicketDialog.addEventListener("cancel", event => {
+    if (reservationPending) event.preventDefault();
+});
+assignTicketForm.addEventListener("submit", event => {
+    event.preventDefault();
+    if (assignTicketMember.value) void changeTicketReservation(true, assignTicketMember.value);
+});
 
 solutionButton.addEventListener("click", () => {
     if (solutionPending) return;
@@ -722,25 +796,19 @@ function renderDeadlineAppealAttempts(remaining) {
     proposeButton.disabled = remaining === 0;
 }
 
-async function renderCaptainDeadlineProposal(ticket) {
-    proposeTrigger.hidden = true;
-    proposeButton.disabled = true;
+function renderCaptainDeadlineProposal(ticket) {
+    proposeTrigger.hidden = !ticket || ticket.status === "Closed";
     proposalStatus.hidden = true;
-    if (ticketViewProjectId || ticket.status === "Closed") return;
+    if (proposeTrigger.hidden) {
+        proposeButton.disabled = true;
+        return;
+    }
 
-    try {
-        const response = await fetch("/api/auth/me", { cache: "no-store" });
-        if (!response.ok || (await response.json()).role !== "Captain") return;
-
-        renderDeadlineAppealAttempts(ticket.remainingDeadlineAppeals === 1 ? 1 : 0);
-        proposeTrigger.hidden = false;
-        if (ticket.pendingDeadlineProposal) {
-            const date = ticketDeadlineFormat.format(new Date(ticket.pendingDeadlineProposal.newDeadline));
-            proposalStatus.textContent = `Предложен дедлайн ${date}. Ожидает решения тестировщика.`;
-            proposalStatus.hidden = false;
-        }
-    } catch (error) {
-        console.error("Не удалось проверить роль пользователя", error);
+    renderDeadlineAppealAttempts(ticket.remainingDeadlineAppeals === 1 ? 1 : 0);
+    if (ticket.pendingDeadlineProposal) {
+        const date = ticketDeadlineFormat.format(new Date(ticket.pendingDeadlineProposal.newDeadline));
+        proposalStatus.textContent = `Предложен дедлайн ${date}. Ожидает решения тестировщика.`;
+        proposalStatus.hidden = false;
     }
 }
 

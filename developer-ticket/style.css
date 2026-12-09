@@ -191,9 +191,32 @@ body.app-page.developer-ticket-page {
     line-height: 24px;
 }
 
+.ticket-view-reservation-area {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 14px;
+    width: max-content;
+    max-width: 100%;
+}
+
 .ticket-view-reservation {
-    width: min(100%, 328px);
+    width: 328px;
+    max-width: 100%;
     text-align: center;
+}
+
+#assign-ticket {
+    width: 242px;
+}
+
+#assign-ticket:enabled {
+    cursor: pointer;
+}
+
+#assign-ticket:disabled {
+    opacity: 0.65;
 }
 
 #ticket-reservation-status {
@@ -201,6 +224,24 @@ body.app-page.developer-ticket-page {
     color: var(--color-muted);
     font-size: 14px;
     line-height: 16px;
+}
+
+#ticket-reservation-status.ticket-assigned-status {
+    display: grid;
+    min-height: 48px;
+    margin-bottom: 0;
+    place-items: center;
+    padding: 8px 12px;
+    border: 2px solid var(--color-border);
+    border-radius: 4px;
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+}
+
+#ticket-reservation-status.ticket-assigned-status ~ #release-ticket {
+    margin-top: 6px;
 }
 
 .ticket-view-reservation button {
@@ -426,7 +467,7 @@ body.app-page.developer-ticket-page {
 
 .ticket-review-field input,
 .ticket-review-field textarea,
-.ticket-edit-options select {
+.ticket-review-field select {
     padding: 8px;
     border: 1px solid var(--color-input-border);
     border-radius: 4px;
