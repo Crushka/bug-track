@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BugTrack.Api.Controllers;
 
-public sealed record QaReviewRequest(bool Accepted, string? Reason, DateTime? NewDeadline);
+public sealed record QaReviewRequest(bool Accepted, string Reason = "", DateTime? NewDeadline = null);
 
 [ApiController]
 [Authorize]
@@ -62,7 +62,7 @@ public sealed class ProjectTicketsController(ProjectTicketService tickets, Ticke
             ReviewFixStatus.NotFound => NotFound(new { message = "Тикет или фикс не найден." }),
             ReviewFixStatus.Forbidden => Forbid(),
             ReviewFixStatus.InvalidInput =>
-                BadRequest(new { message = "Слишком длинный комментарий." }),
+                BadRequest(new { message = "При отклонении укажите причину. Максимальная длина — 2000 символов." }),
             ReviewFixStatus.InvalidDeadline =>
                 BadRequest(new { message = "При отклонении укажите корректный новый дедлайн не в прошлом." }),
             ReviewFixStatus.InvalidState =>

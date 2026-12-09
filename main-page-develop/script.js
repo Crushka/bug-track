@@ -243,6 +243,18 @@ async function loadDashboard() {
     document.querySelector("#project-name").textContent = data.projectName;
     document.querySelector("#project-role").textContent = `Роль: ${role.toLowerCase()}`;
 
+    const repositoryLink = document.querySelector("#dashboard-repository-link");
+    const repositoryUrl = data.repositoryUrl?.trim();
+    const repository = repositoryUrl && URL.canParse(repositoryUrl) ? new URL(repositoryUrl) : null;
+    if (repository && ["http:", "https:"].includes(repository.protocol)) {
+        repositoryLink.href = repository.href;
+        repositoryLink.textContent = repositoryUrl;
+        repositoryLink.hidden = false;
+    }
+
+    const chatProjectName = document.querySelector("#chat-project-name");
+    chatProjectName.textContent = data.projectName;
+    chatProjectName.title = data.projectName;
     document.querySelector("#developer-count").textContent =
         `Разработчиков в команде: ${data.developerCount}`;
 

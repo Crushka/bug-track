@@ -443,6 +443,11 @@ a {
     color: var(--color-muted);
 }
 
+.project-repository-link {
+    color: var(--color-primary);
+    overflow-wrap: anywhere;
+}
+
 .notification[data-type="rejected"] .notification-description {
     color: var(--color-error);
 }

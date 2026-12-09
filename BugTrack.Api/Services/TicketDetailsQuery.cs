@@ -8,7 +8,7 @@ namespace BugTrack.Api.Services;
 public sealed record TicketAttachmentDetails(Guid Id, string FileName, bool CanPreview);
 
 public sealed record TicketFixReviewDetails(
-    Guid Id, string Decision, string? Reason, DateTime? ReviewedAt, string ReviewerName);
+    Guid Id, string Decision, string Reason, DateTime? ReviewedAt, string ReviewerName);
 
 public sealed record TicketFixSubmissionDetails(
     Guid Id,
@@ -39,6 +39,7 @@ public sealed record TicketDetails(
     bool CanRelease,
     string Status,
     IReadOnlyList<TicketFixSubmissionDetails> FixSubmissions,
+    int RemainingDeadlineAppeals,
     TicketDeadlineProposalDetails? PendingDeadlineProposal);
 
 public sealed record TicketAttachmentFile(string FileName, string MimeType, byte[] Content);
@@ -95,12 +96,17 @@ internal static class TicketDetailsQuery
 
         if (ticket is null) return null;
 
-        var pendingProposal = await db.DeadlineChangeRequests
+        var deadlineProposal = await db.DeadlineChangeRequests
             .AsNoTracking()
-            .Where(d => d.TicketId == ticketId && d.Status == RequestStatus.Pending)
-            .OrderByDescending(d => d.CreatedAt)
-            .Select(d => new TicketDeadlineProposalDetails(
-                d.Id, d.PreviousDeadline, d.NewDeadline, d.Reason, d.CreatedAt))
+            .Where(d => d.TicketId == ticketId)
+            .OrderByDescending(d => d.Status == RequestStatus.Pending)
+            .ThenByDescending(d => d.CreatedAt)
+            .Select(d => new
+            {
+                IsPending = d.Status == RequestStatus.Pending,
+                Details = new TicketDeadlineProposalDetails(
+                    d.Id, d.PreviousDeadline, d.NewDeadline, d.Reason, d.CreatedAt)
+            })
             .FirstOrDefaultAsync(ct);
 
         var reservedByMe = developerId.HasValue && ticket.Reservation?.AssigneeId == developerId;
@@ -118,8 +124,9 @@ internal static class TicketDetailsQuery
             developerId.HasValue && ticket.Status == TicketStatus.Open && ticket.Reservation is null,
             reservedByMe && ticket.Status == TicketStatus.Reserved,
             ticket.Status.ToString(),
-            ticket.FixSubmissions,
-            pendingProposal);
+            fixSubmissions,
+            deadlineProposal is null ? 1 : 0,
+            deadlineProposal?.IsPending == true ? deadlineProposal.Details : null);
     }
 
     public static Task<TicketAttachmentFile?> GetFileAsync(

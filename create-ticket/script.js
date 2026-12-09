@@ -254,6 +254,10 @@ filesInput.addEventListener("change", () => {
     if (filesChanged) void saveTicketDraft(true);
 });
 
+function updateDeadlineMinimum() {
+    deadlineInput.min = new Date().toISOString().slice(0, 10);
+}
+
 function openDeadlinePicker(event) {
     if (typeof deadlineInput.showPicker !== "function") return;
     deadlineInput.focus();
@@ -265,6 +269,8 @@ function openDeadlinePicker(event) {
     }
 }
 
+updateDeadlineMinimum();
+deadlineInput.addEventListener("focus", updateDeadlineMinimum);
 deadlineInput.addEventListener("click", openDeadlinePicker);
 deadlineInput.addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === " ") openDeadlinePicker(event);
@@ -284,6 +290,8 @@ ticketForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (ticketSubmitButton.disabled) return;
     formError.textContent = "";
+    updateDeadlineMinimum();
+    if (!deadlineInput.reportValidity()) return;
 
     if (!ticketProjectId) {
         formError.textContent = "Откройте форму создания багтикета со страницы проекта.";

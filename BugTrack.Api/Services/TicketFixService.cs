@@ -121,14 +121,11 @@ public sealed class TicketFixService(ApplicationDbContext db)
         Guid fixId,
         Guid leaderId,
         bool accepted,
-        string? reason,
+        string reason,
         CancellationToken ct)
     {
-        var trimmedReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
-        if (!accepted && string.IsNullOrEmpty(trimmedReason))
-            return ReviewFixStatus.InvalidInput;
-
-        if (trimmedReason?.Length > 2000)
+        var trimmedReason = reason?.Trim() ?? string.Empty;
+        if ((!accepted && trimmedReason.Length == 0) || trimmedReason.Length > 2000)
             return ReviewFixStatus.InvalidInput;
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -214,15 +211,15 @@ public sealed class TicketFixService(ApplicationDbContext db)
         Guid fixId,
         Guid qaId,
         bool accepted,
-        string? reason,
+        string reason,
         DateTime? newDeadline,
         CancellationToken ct)
     {
         if (!await db.QAs.AnyAsync(q => q.Id == qaId, ct))
             return ReviewFixStatus.Forbidden;
 
-        var trimmedReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
-        if (trimmedReason?.Length > 2000)
+        var trimmedReason = reason?.Trim() ?? string.Empty;
+        if ((!accepted && trimmedReason.Length == 0) || trimmedReason.Length > 2000)
             return ReviewFixStatus.InvalidInput;
 
         DateTime? normalizedDeadline = null;
@@ -297,11 +294,10 @@ public sealed class TicketFixService(ApplicationDbContext db)
             ticket.Status = TicketStatus.Reserved;
             ticket.Deadline = normalizedDeadline!.Value;
 
-            var reasonPart = trimmedReason is not null ? $" Причина: {trimmedReason}." : "";
             db.Notifications.Add(NotificationService.Create(
                 submission.DeveloperId,
                 NotificationType.Rejected,
-                $"Тестировщик отклонил фикс по тикету «{ticket.Name}».{reasonPart} Новый дедлайн: {ticket.Deadline:dd.MM.yyyy}.",
+                $"Тестировщик отклонил фикс по тикету «{ticket.Name}». Причина: {trimmedReason}. Новый дедлайн: {ticket.Deadline:dd.MM.yyyy}.",
                 ticket.Id));
         }
 

@@ -11,6 +11,29 @@ const ticketReserveButton = document.querySelector("#reserve-ticket");
 const ticketReleaseButton = document.querySelector("#release-ticket");
 const ticketReservationStatus = document.querySelector("#ticket-reservation-status");
 const ticketChipIcon = document.querySelector("#ticket-chip-icon");
+const reviewActions = document.querySelector("#ticket-review-actions");
+const reviewAccept = document.querySelector("#ticket-review-accept");
+const reviewReject = document.querySelector("#ticket-review-reject");
+const reviewStatus = document.querySelector("#ticket-review-status");
+const rejectDialog = document.querySelector("#ticket-reject-dialog");
+const rejectForm = document.querySelector("#ticket-reject-form");
+const rejectReason = document.querySelector("#ticket-reject-reason");
+const rejectDeadline = document.querySelector("#ticket-reject-deadline");
+const rejectStatus = document.querySelector("#ticket-reject-status");
+const viewDeadlineProposal = document.querySelector("#view-ticket-deadline-proposal");
+const deadlineProposalDialog = document.querySelector("#ticket-deadline-proposal-dialog");
+const deadlineProposalDates = document.querySelector("#ticket-deadline-proposal-dates");
+const deadlineProposalReason = document.querySelector("#ticket-deadline-proposal-reason");
+const deadlineDecisionActions = document.querySelector("#ticket-deadline-decision-actions");
+const deadlineDecisionFeedback = document.querySelector("#ticket-deadline-decision-feedback");
+const deadlineDecisionResult = document.querySelector("#ticket-deadline-decision-result");
+const showDeadlineCustom = document.querySelector("#show-ticket-deadline-custom");
+const deadlineCustomForm = document.querySelector("#ticket-deadline-custom-form");
+const deadlineCustomDate = document.querySelector("#ticket-deadline-custom-date");
+let reviewUrl = null;
+let reviewPending = false;
+let qaDeadlineProposal = null;
+let deadlineDecisionPending = false;
 const ticketDeadlineFormat = new Intl.DateTimeFormat("ru-RU", {
     day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC",
 });
@@ -43,15 +66,14 @@ function renderTicketState({ reservedByMe, canReserve, canRelease, assigneeName 
     }
 }
 
-function renderTicketAttachments(attachments) {
-    const images = document.querySelector("#ticket-images");
-    const files = document.querySelector("#ticket-files");
-    document.querySelector("#ticket-attachments-empty").hidden = attachments.length > 0;
+function renderTicketAttachments(attachments, baseUrl, images, files) {
+    images.replaceChildren();
+    files.replaceChildren();
 
     for (const attachment of attachments) {
         const item = document.createElement("li");
         const link = document.createElement("a");
-        const fileUrl = `${ticketViewUrl}/attachments/${encodeURIComponent(attachment.id)}`;
+        const fileUrl = `${baseUrl}/attachments/${encodeURIComponent(attachment.id)}`;
         link.href = fileUrl;
         link.download = attachment.fileName;
         item.append(link);
@@ -70,21 +92,79 @@ function renderTicketAttachments(attachments) {
     }
 }
 
+function renderTicketSolution(status, solution) {
+    const details = document.querySelector("#ticket-solution-details");
+    const summary = document.querySelector("#ticket-solution-status");
+    details.hidden = !solution;
+    if (!solution) {
+        summary.textContent = "Решение ещё не прикреплено.";
+        return;
+    }
+
+    const rejectedReview = [solution.qaReview, solution.leadReview].find(review => review?.decision === "Rejected");
+    const statusLabels = {
+        LeadReview: "Ожидает проверки капитаном.",
+        QAReview: "Ожидает проверки тестировщиком.",
+        Closed: "Решение принято, тикет закрыт.",
+    };
+    summary.textContent = statusLabels[status] ?? (rejectedReview ? "Решение отклонено." : "Решение прикреплено.");
+    if (rejectedReview?.reason) summary.textContent += `\nПричина отклонения — ${rejectedReview.reason}`;
+
+    const link = document.querySelector("#ticket-solution-link");
+    const commitUrl = URL.canParse(solution.commitUrl) ? new URL(solution.commitUrl) : null;
+    link.hidden = !commitUrl || !["http:", "https:"].includes(commitUrl.protocol);
+    if (!link.hidden) link.href = commitUrl.href;
+    document.querySelector("#ticket-solution-description").textContent = solution.description;
+
+    renderTicketAttachments(solution.attachments ?? [], `${ticketViewUrl}/fixes`,
+        document.querySelector("#ticket-solution-images"), document.querySelector("#ticket-solution-files"));
+}
+
+async function updateTicketActions(ticket, solution) {
+    const isQa = Boolean(ticketViewProjectId);
+    const canReviewSolution = solution?.id && ticket.status === (isQa ? "QAReview" : "LeadReview");
+    if (!isQa && !canReviewSolution) return;
+
+    const permissionUrl = isQa ? `/api/projects/${encodeURIComponent(ticketViewProjectId)}` : "/api/auth/me";
+    const response = await fetch(permissionUrl, { cache: "no-store" });
+    if (!response.ok) return;
+
+    const permission = await response.json();
+    const canAct = isQa ? permission.reservedByMe === true : permission.role === "Captain";
+    if (!canAct) return;
+
+    if (isQa) {
+        qaDeadlineProposal = ticket.pendingDeadlineProposal;
+        viewDeadlineProposal.disabled = false;
+    }
+    if (!canReviewSolution) return;
+
+    const action = isQa ? "qa-review" : "lead-review";
+    reviewUrl = `${ticketViewUrl}/fixes/${encodeURIComponent(solution.id)}/${action}`;
+    reviewActions.hidden = false;
+}
+
 async function loadDeveloperTicket() {
+    reviewUrl = null;
+    reviewActions.hidden = true;
+    qaDeadlineProposal = null;
+    viewDeadlineProposal.disabled = true;
     if (!ticketViewUrl) {
         ticketLoadStatus.textContent = "Выберите багтикет на странице проекта.";
-        return;
+        return false;
     }
 
     try {
         const response = await fetch(ticketViewUrl, { cache: "no-store" });
         if (response.status === 401) {
             window.location.replace("/workspace");
-            return;
+            return false;
         }
         if (response.status === 404) {
+            ticketDetails.hidden = true;
+            ticketLoadStatus.hidden = false;
             ticketLoadStatus.textContent = "Багтикет не найден.";
-            return;
+            return false;
         }
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
@@ -95,23 +175,194 @@ async function loadDeveloperTicket() {
         document.querySelector("#ticket-description").textContent = ticket.description;
 
         const steps = document.querySelector("#ticket-steps");
+        steps.replaceChildren();
         for (const step of ticket.reproSteps) {
             const item = document.createElement("li");
             item.append(ticketChipIcon.content.cloneNode(true), step);
             steps.append(item);
         }
 
-        renderTicketAttachments(ticket.attachments);
+        document.querySelector("#ticket-attachments-empty").hidden = ticket.attachments.length > 0;
+        renderTicketAttachments(ticket.attachments, ticketViewUrl,
+            document.querySelector("#ticket-images"), document.querySelector("#ticket-files"));
         const deadline = document.querySelector("#ticket-deadline");
         deadline.dateTime = ticket.deadline;
         deadline.textContent = ticketDeadlineFormat.format(new Date(ticket.deadline));
 
         renderTicketState(ticket);
+        void renderCaptainDeadlineProposal(ticket);
+        const solution = ticket.fixSubmissions?.[0];
+        renderTicketSolution(ticket.status, solution);
         ticketLoadStatus.hidden = true;
         ticketDetails.hidden = false;
+        try {
+            await updateTicketActions(ticket, solution);
+        } catch (error) {
+            console.error("Не удалось проверить доступ к проверке решения", error);
+        }
+        return true;
     } catch (error) {
+        ticketLoadStatus.hidden = false;
         ticketLoadStatus.textContent = "Не удалось загрузить багтикет.";
         console.error("Не удалось загрузить багтикет", error);
+        return false;
+    }
+}
+
+function showDeadlineDecisionFeedback(message = "") {
+    deadlineDecisionFeedback.hidden = !message;
+    deadlineDecisionFeedback.textContent = message;
+}
+
+async function openTicketDeadlineProposal() {
+    if (viewDeadlineProposal.disabled || deadlineProposalDialog.open) return;
+
+    deadlineDecisionResult.hidden = true;
+    deadlineProposalDates.hidden = true;
+    deadlineProposalReason.hidden = true;
+    deadlineProposalReason.open = false;
+    deadlineDecisionActions.hidden = true;
+    deadlineCustomForm.hidden = true;
+    deadlineCustomForm.reset();
+    showDeadlineCustom.setAttribute("aria-expanded", "false");
+    showDeadlineDecisionFeedback("Загружаем предложение…");
+    deadlineProposalDialog.showModal();
+
+    const loaded = await loadDeveloperTicket();
+    if (!deadlineProposalDialog.open) return;
+    if (!loaded || viewDeadlineProposal.disabled) {
+        showDeadlineDecisionFeedback("Не удалось загрузить предложение по дедлайну.");
+        return;
+    }
+    if (!qaDeadlineProposal) {
+        showDeadlineDecisionFeedback("У этого тикета пока нет предложений по дедлайну.");
+        return;
+    }
+
+    const { previousDeadline, newDeadline, reason } = qaDeadlineProposal;
+    const previousDate = document.querySelector("#ticket-proposal-previous-date");
+    const proposedDate = document.querySelector("#ticket-proposal-new-date");
+    previousDate.dateTime = previousDeadline.slice(0, 10);
+    previousDate.textContent = ticketDeadlineFormat.format(new Date(previousDeadline));
+    proposedDate.dateTime = newDeadline.slice(0, 10);
+    proposedDate.textContent = ticketDeadlineFormat.format(new Date(newDeadline));
+    document.querySelector("#ticket-deadline-proposal-reason-text").textContent = reason ?? "";
+    deadlineProposalReason.hidden = !reason?.trim();
+    deadlineProposalDates.hidden = false;
+    deadlineDecisionActions.hidden = false;
+    showDeadlineDecisionFeedback();
+}
+
+async function submitTicketDeadlineDecision(action) {
+    if (deadlineDecisionPending || !qaDeadlineProposal?.id || !ticketViewProjectId) return;
+
+    const body = { action };
+    if (action === "custom") {
+        deadlineCustomDate.min = new Date().toISOString().slice(0, 10);
+        if (!deadlineCustomForm.reportValidity()) return;
+        body.newDeadline = `${deadlineCustomDate.value}T00:00:00Z`;
+    }
+
+    deadlineDecisionPending = true;
+    const controls = deadlineProposalDialog.querySelectorAll("button, input");
+    controls.forEach(control => { control.disabled = true; });
+    showDeadlineDecisionFeedback("Сохраняем решение…");
+
+    try {
+        const projectUrl = `/api/projects/${encodeURIComponent(ticketViewProjectId)}`;
+        const proposalId = encodeURIComponent(qaDeadlineProposal.id);
+        const response = await fetch(`${projectUrl}/deadline-proposals/${proposalId}/decision`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+        });
+        if (response.status === 401) {
+            window.location.replace("/workspace");
+            return;
+        }
+        if (!response.ok) {
+            const error = await response.json().catch(() => null);
+            if ([403, 404, 409].includes(response.status)) {
+                deadlineDecisionActions.hidden = true;
+                deadlineCustomForm.hidden = true;
+                await loadDeveloperTicket();
+            }
+            showDeadlineDecisionFeedback(error?.message ?? "Не удалось сохранить решение по дедлайну.");
+            return;
+        }
+
+        deadlineProposalDialog.close();
+        const loaded = await loadDeveloperTicket();
+        deadlineDecisionResult.textContent = loaded
+            ? "Решение по дедлайну сохранено."
+            : "Решение сохранено. Обновите страницу, чтобы увидеть дедлайн.";
+        deadlineDecisionResult.hidden = false;
+        if (!viewDeadlineProposal.disabled) viewDeadlineProposal.focus();
+    } catch (error) {
+        showDeadlineDecisionFeedback("Не удалось сохранить решение. Попробуйте ещё раз.");
+        console.error("Не удалось сохранить решение по дедлайну", error);
+    } finally {
+        deadlineDecisionPending = false;
+        controls.forEach(control => { control.disabled = false; });
+    }
+}
+
+async function submitTicketReview(accepted) {
+    if (reviewPending || !reviewUrl) return;
+
+    const body = { accepted, reason: "" };
+    if (!accepted) {
+        const reason = rejectReason.value.trim();
+        if (!reason) {
+            rejectStatus.textContent = "Укажите причину отклонения.";
+            rejectReason.focus();
+            return;
+        }
+        body.reason = reason;
+        if (ticketViewProjectId) body.newDeadline = `${rejectDeadline.value}T00:00:00Z`;
+    }
+
+    reviewPending = true;
+    const buttons = [reviewAccept, reviewReject, ...rejectForm.querySelectorAll("button")];
+    buttons.forEach(button => { button.disabled = true; });
+    const feedback = accepted ? reviewStatus : rejectStatus;
+    feedback.textContent = "Сохраняем результат проверки…";
+
+    try {
+        const response = await fetch(reviewUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+        });
+        if (response.status === 401) {
+            window.location.replace("/workspace");
+            return;
+        }
+        if (!response.ok) {
+            const error = await response.json().catch(() => null);
+            const message = error?.message ?? "Не удалось сохранить результат проверки.";
+            if ([403, 404, 409].includes(response.status)) {
+                if (rejectDialog.open) rejectDialog.close();
+                await loadDeveloperTicket();
+                reviewStatus.textContent = message;
+            } else {
+                feedback.textContent = message;
+            }
+            return;
+        }
+
+        if (rejectDialog.open) rejectDialog.close();
+        const reloaded = await loadDeveloperTicket();
+        reviewStatus.textContent = reloaded
+            ? "Результат проверки сохранён."
+            : "Результат сохранён. Обновите страницу, чтобы увидеть новый статус.";
+        document.querySelector("#ticket-solution-heading").focus();
+    } catch (error) {
+        feedback.textContent = "Не удалось сохранить результат проверки. Попробуйте ещё раз.";
+        console.error("Не удалось сохранить результат проверки", error);
+    } finally {
+        reviewPending = false;
+        buttons.forEach(button => { button.disabled = false; });
     }
 }
 
@@ -159,5 +410,190 @@ async function changeTicketReservation(shouldReserve) {
 
 ticketReserveButton.addEventListener("click", () => changeTicketReservation(true));
 ticketReleaseButton?.addEventListener("click", () => changeTicketReservation(false));
+
+reviewAccept.addEventListener("click", () => submitTicketReview(true));
+reviewReject.addEventListener("click", () => {
+    if (!reviewUrl || reviewPending) return;
+
+    const isQa = Boolean(ticketViewProjectId);
+    rejectForm.reset();
+    rejectStatus.textContent = "";
+    reviewStatus.textContent = "";
+    rejectDeadline.required = isQa;
+    rejectDeadline.min = new Date().toISOString().slice(0, 10);
+    document.querySelector("#ticket-reject-deadline-field").hidden = !isQa;
+    rejectDialog.showModal();
+    rejectReason.focus();
+});
+document.querySelector("#ticket-reject-cancel").addEventListener("click", () => rejectDialog.close());
+rejectDialog.addEventListener("cancel", event => {
+    if (reviewPending) event.preventDefault();
+});
+rejectForm.addEventListener("submit", event => {
+    event.preventDefault();
+    void submitTicketReview(false);
+});
+
+viewDeadlineProposal.addEventListener("click", openTicketDeadlineProposal);
+deadlineProposalDialog.addEventListener("cancel", event => {
+    if (deadlineDecisionPending) event.preventDefault();
+});
+deadlineDecisionActions.querySelectorAll("button[value]").forEach(button => {
+    button.addEventListener("click", () => submitTicketDeadlineDecision(button.value));
+});
+showDeadlineCustom.addEventListener("click", () => {
+    deadlineCustomForm.hidden = false;
+    showDeadlineCustom.setAttribute("aria-expanded", "true");
+    deadlineCustomDate.min = new Date().toISOString().slice(0, 10);
+    deadlineCustomDate.focus();
+    try {
+        deadlineCustomDate.showPicker?.();
+    } catch {
+    }
+});
+deadlineCustomForm.addEventListener("submit", event => {
+    event.preventDefault();
+    void submitTicketDeadlineDecision("custom");
+});
+
+const proposeTrigger = document.querySelector("#propose-deadline-trigger");
+const proposeButton = document.querySelector("#propose-deadline-button");
+const appealAttempts = document.querySelector("#deadline-appeal-attempts");
+const proposeDialog = document.querySelector("#propose-deadline-dialog");
+const proposeForm = document.querySelector("#propose-deadline-form");
+const proposeFeedback = document.querySelector("#propose-deadline-feedback");
+const proposalStatus = document.querySelector("#ticket-deadline-proposal-status");
+const proposeDate = proposeForm.elements.newDeadline;
+const proposeDateCaption = document.querySelector("#proposed-deadline-caption");
+const proposeReasonStep = document.querySelector("#proposed-deadline-reason-step");
+const proposeReason = proposeForm.elements.reason;
+const proposeSubmit = document.querySelector("#propose-deadline-submit");
+let proposalSending = false;
+
+function renderDeadlineAppealAttempts(remaining) {
+    appealAttempts.textContent = `Осталось попыток: ${remaining}`;
+    proposeButton.disabled = remaining === 0;
+}
+
+async function renderCaptainDeadlineProposal(ticket) {
+    proposeTrigger.hidden = true;
+    proposeButton.disabled = true;
+    proposalStatus.hidden = true;
+    if (ticketViewProjectId || ticket.status === "Closed") return;
+
+    try {
+        const response = await fetch("/api/auth/me", { cache: "no-store" });
+        if (!response.ok || (await response.json()).role !== "Captain") return;
+
+        renderDeadlineAppealAttempts(ticket.remainingDeadlineAppeals === 1 ? 1 : 0);
+        proposeTrigger.hidden = false;
+        if (ticket.pendingDeadlineProposal) {
+            const date = ticketDeadlineFormat.format(new Date(ticket.pendingDeadlineProposal.newDeadline));
+            proposalStatus.textContent = `Предложен дедлайн ${date}. Ожидает решения тестировщика.`;
+            proposalStatus.hidden = false;
+        }
+    } catch (error) {
+        console.error("Не удалось проверить роль пользователя", error);
+    }
+}
+
+function showProposalReasonStep(showReason) {
+    proposeReasonStep.hidden = !showReason;
+    proposeReason.disabled = !showReason;
+    proposeSubmit.textContent = showReason ? "Отправить предложение" : "Прикрепить дедлайн";
+    proposeFeedback.textContent = "";
+    if (showReason) proposeReason.focus();
+}
+
+proposeDate.addEventListener("input", () => {
+    proposeDateCaption.textContent = proposeDate.value
+        ? ticketDeadlineFormat.format(new Date(proposeDate.value))
+        : "Выбрать дедлайн";
+});
+
+function openProposalDatePicker(event) {
+    if (typeof proposeDate.showPicker !== "function") return;
+    try {
+        proposeDate.showPicker();
+        event.preventDefault();
+    } catch {
+
+    }
+}
+
+proposeDate.addEventListener("click", openProposalDatePicker);
+proposeDate.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") openProposalDatePicker(event);
+});
+
+proposeButton.addEventListener("click", () => {
+    proposeForm.reset();
+    showProposalReasonStep(false);
+    proposeDateCaption.textContent = "Выбрать дедлайн";
+    proposeDate.min = new Date().toISOString().slice(0, 10);
+    proposeDialog.showModal();
+});
+
+document.querySelector("#propose-deadline-back").addEventListener("click", () => {
+    if (proposeReasonStep.hidden) {
+        proposeDialog.close();
+    } else {
+        showProposalReasonStep(false);
+        proposeSubmit.focus();
+    }
+});
+proposeDialog.addEventListener("cancel", event => {
+    if (proposalSending) event.preventDefault();
+});
+
+proposeForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (proposalSending || proposeButton.disabled) return;
+    proposeDate.min = new Date().toISOString().slice(0, 10);
+    if (!proposeForm.reportValidity()) return;
+
+    if (proposeReasonStep.hidden) {
+        showProposalReasonStep(true);
+        return;
+    }
+
+    const reason = proposeReason.value.trim();
+    if (!reason) {
+        proposeFeedback.textContent = "Укажите причину переноса.";
+        proposeReason.focus();
+        return;
+    }
+
+    proposalSending = true;
+    const buttons = proposeForm.querySelectorAll("button");
+    buttons.forEach(button => { button.disabled = true; });
+    proposeFeedback.textContent = "";
+
+    try {
+        const response = await fetch(ticketViewUrl + "/deadline-proposals", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                newDeadline: proposeDate.value + "T00:00:00Z",
+                reason,
+            }),
+        });
+
+        if (!response.ok) {
+            const error = await response.json().catch(() => null);
+            if (response.status === 409) await loadDeveloperTicket();
+            throw new Error(error?.message ?? "Не удалось отправить предложение.");
+        }
+
+        renderDeadlineAppealAttempts(0);
+        proposeDialog.close();
+        await loadDeveloperTicket();
+    } catch (error) {
+        proposeFeedback.textContent = error.message;
+    } finally {
+        proposalSending = false;
+        buttons.forEach(button => { button.disabled = false; });
+    }
+});
 
 void loadDeveloperTicket();

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Багтикет — BugTrack</title>
     <link rel="stylesheet" href="../main-style.css">
-    <link rel="stylesheet" href="style.css?v=ticket-release">
+    <link rel="stylesheet" href="style.css?v=deadline-proposal-reason">
 </head>
 <body class="app-page developer-ticket-page">
     <header class="app-header">
@@ -53,19 +53,32 @@
                 <ul class="ticket-view-chips ticket-view-downloads" id="ticket-files" aria-label="Файлы для скачивания"></ul>
             </section>
 
-            <section class="ticket-view-solution" aria-labelledby="ticket-solution-heading" data-qa-only>
-                <h2 id="ticket-solution-heading">Решение тикета</h2>
-                <p class="ticket-view-solution-status">Ссылка на решение недоступна.</p>
-                <div class="ticket-view-solution-actions">
-                    <button class="ticket-qa-button ticket-qa-accept" type="button" disabled>Принять решение</button>
-                    <button class="ticket-qa-button ticket-qa-reject" type="button" disabled>Отклонить решение</button>
+            <section class="ticket-view-solution" aria-labelledby="ticket-solution-heading">
+                <h2 id="ticket-solution-heading" tabindex="-1">Решение тикета</h2>
+                <p id="ticket-solution-status" class="ticket-view-solution-status"></p>
+                <div id="ticket-solution-details" hidden>
+                    <a id="ticket-solution-link" hidden>Открыть коммит</a>
+                    <p id="ticket-solution-description"></p>
+                    <ul class="ticket-view-images" id="ticket-solution-images" aria-label="Изображения к решению"></ul>
+                    <ul class="ticket-view-chips ticket-view-downloads" id="ticket-solution-files" aria-label="Файлы к решению"></ul>
                 </div>
+                <div class="ticket-view-solution-actions" id="ticket-review-actions" hidden>
+                    <button class="ticket-qa-button ticket-qa-accept" id="ticket-review-accept" type="button">Принять решение</button>
+                    <button class="ticket-qa-button ticket-qa-reject" id="ticket-review-reject" type="button" aria-haspopup="dialog">Отклонить решение</button>
+                </div>
+                <p class="ticket-review-feedback" id="ticket-review-status" role="status"></p>
             </section>
 
             <footer class="ticket-view-footer">
                 <div class="ticket-view-deadline">
                     <p>Дедлайн <time id="ticket-deadline"></time></p>
-                    <button class="ticket-qa-button ticket-qa-deadline" type="button" data-qa-only disabled>Посмотреть предложения к дедлайну</button>
+                    <div class="deadline-appeal-trigger" id="propose-deadline-trigger" hidden>
+                        <span id="deadline-appeal-attempts"></span>
+                        <button class="ticket-qa-button" id="propose-deadline-button" type="button" aria-describedby="deadline-appeal-attempts" aria-haspopup="dialog" aria-controls="propose-deadline-dialog" disabled>Обжаловать дедлайн</button>
+                    </div>
+                    <p class="ticket-review-feedback" id="ticket-deadline-proposal-status" role="status" hidden></p>
+                    <button class="ticket-qa-button ticket-qa-deadline" id="view-ticket-deadline-proposal" type="button" aria-haspopup="dialog" aria-controls="ticket-deadline-proposal-dialog" data-qa-only disabled>Посмотреть предложения к дедлайну</button>
+                    <p class="ticket-review-feedback" id="ticket-deadline-decision-result" role="status" data-qa-only hidden></p>
                 </div>
                 <div class="ticket-view-reservation">
                     <p id="ticket-reservation-status" role="status"></p>
@@ -76,6 +89,79 @@
         </div>
     </main>
 
+    <dialog class="ticket-review-dialog" id="ticket-reject-dialog" aria-labelledby="ticket-reject-title">
+        <form id="ticket-reject-form">
+            <h2 id="ticket-reject-title">Причина отказа</h2>
+            <div class="ticket-review-field">
+                <textarea id="ticket-reject-reason" aria-label="Причина отказа" placeholder="Напишите причину" maxlength="2000" rows="5" required></textarea>
+            </div>
+            <div class="ticket-review-field" id="ticket-reject-deadline-field" hidden>
+                <label for="ticket-reject-deadline">Новый дедлайн</label>
+                <input id="ticket-reject-deadline" type="date">
+            </div>
+            <p class="ticket-review-feedback" id="ticket-reject-status" role="status"></p>
+            <div class="ticket-view-solution-actions">
+                <button class="ticket-qa-button ticket-qa-reject" id="ticket-reject-cancel" type="button">Назад</button>
+                <button class="ticket-qa-button ticket-qa-accept" type="submit">Прикрепить причину</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="deadline-proposal-dialog" id="ticket-deadline-proposal-dialog" aria-labelledby="ticket-deadline-proposal-title">
+        <div class="deadline-proposal-content">
+            <form method="dialog" class="deadline-proposal-close">
+                <button type="submit" aria-label="Закрыть" autofocus>×</button>
+            </form>
+            <h2 id="ticket-deadline-proposal-title">Предложение по дедлайну</h2>
+            <div class="deadline-proposal-dates" id="ticket-deadline-proposal-dates" hidden>
+                <p class="deadline-proposal-previous">Дедлайн к <time id="ticket-proposal-previous-date"></time></p>
+                <p class="deadline-proposal-new">Новый дедлайн к <time id="ticket-proposal-new-date"></time></p>
+            </div>
+            <details class="deadline-proposal-reason" id="ticket-deadline-proposal-reason" hidden>
+                <summary>Причина переноса</summary>
+                <p id="ticket-deadline-proposal-reason-text"></p>
+            </details>
+            <p class="ticket-review-feedback deadline-proposal-feedback" id="ticket-deadline-decision-feedback" role="status" hidden></p>
+            <form class="deadline-proposal-custom-form" id="ticket-deadline-custom-form" hidden>
+                <label for="ticket-deadline-custom-date">Другая дата</label>
+                <input id="ticket-deadline-custom-date" type="date" required>
+                <button class="ticket-qa-button ticket-qa-accept" type="submit">Подтвердить дату</button>
+            </form>
+            <div class="deadline-proposal-actions" id="ticket-deadline-decision-actions" hidden>
+                <button class="ticket-qa-button deadline-proposal-reject" type="button" value="reject">Отклонить</button>
+                <button class="ticket-qa-button ticket-qa-accept deadline-proposal-accept" type="button" value="accept">Согласиться</button>
+                <button class="ticket-qa-button deadline-proposal-custom" id="show-ticket-deadline-custom" type="button" aria-expanded="false" aria-controls="ticket-deadline-custom-form">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M4 4h16v16H4zM4 8h16M8 2v4m8-4v4m-8 6h4v4H8z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                    </svg>
+                    Назначить другой дедлайн
+                </button>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog class="ticket-review-dialog deadline-appeal-dialog" id="propose-deadline-dialog" aria-labelledby="propose-deadline-title">
+        <form id="propose-deadline-form">
+            <h2 id="propose-deadline-title">Обжалование дедлайна</h2>
+            <label class="deadline-appeal-picker" for="proposed-deadline">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M4 4h16v16H4zM4 8h16M8 2v4m8-4v4m-8 6h4v4H8z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                </svg>
+                <span id="proposed-deadline-caption" aria-hidden="true">Выбрать дедлайн</span>
+                <input id="proposed-deadline" name="newDeadline" type="date" aria-label="Выбрать дедлайн" required>
+            </label>
+            <div class="ticket-review-field" id="proposed-deadline-reason-step" hidden>
+                <label for="proposed-deadline-reason">Причина переноса</label>
+                <textarea id="proposed-deadline-reason" name="reason" rows="4" maxlength="1000" required disabled></textarea>
+            </div>
+            <p class="ticket-review-feedback" id="propose-deadline-feedback" role="status"></p>
+            <div class="ticket-view-solution-actions deadline-appeal-actions">
+                <button class="ticket-qa-button ticket-qa-reject" id="propose-deadline-back" type="button">Назад</button>
+                <button class="ticket-qa-button ticket-qa-accept" id="propose-deadline-submit" type="submit">Прикрепить дедлайн</button>
+            </div>
+        </form>
+    </dialog>
+
     <template id="ticket-chip-icon">
         <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
             <path d="M9 2 16 7 13.5 15H4.5L2 7Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
@@ -83,6 +169,6 @@
     </template>
 
     <script src="../main_script.js"></script>
-    <script src="script.js?v=ticket-release"></script>
+    <script src="script.js?v=deadline-proposal-reason"></script>
 </body>
 </html>

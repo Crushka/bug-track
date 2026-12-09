@@ -12,7 +12,9 @@ const deadlineList = document.querySelector("#deadline-proposals-list");
 
 const projectId = new URLSearchParams(window.location.search).get("projectId")?.trim();
 const projectApiUrl = projectId ? `/api/projects/${encodeURIComponent(projectId)}` : null;
-const deadlineDateFormat = new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeZone: "UTC" });
+const deadlineDateFormat = new Intl.DateTimeFormat("ru-RU", {
+    day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC",
+});
 let deadlineProposalsLoading = false;
 
 async function requestProject(path = "", options) {
@@ -143,26 +145,23 @@ async function changeProjectReservation(shouldReserve) {
     (shouldReserve ? leaveProjectButton : reserveProjectButton).focus();
 }
 
-function formatDeadline(value) {
+function renderDeadlineDate(element, value) {
     const date = new Date(value ?? "");
-    return Number.isNaN(date.getTime()) ? "не указан" : deadlineDateFormat.format(date);
+    if (Number.isNaN(date.getTime())) {
+        element.textContent = "не указан";
+        return;
+    }
+    element.dateTime = date.toISOString().slice(0, 10);
+    element.textContent = deadlineDateFormat.format(date);
 }
 
-function renderDeadlineProposal({ ticketName, previousDeadline, newDeadline, reason }) {
-    const item = document.createElement("li");
-    const title = document.createElement("h3");
-    title.textContent = ticketName;
-
-    const dates = document.createElement("p");
-    dates.textContent = `${formatDeadline(previousDeadline)} → ${formatDeadline(newDeadline)}`;
-    item.append(title, dates);
-
-    if (reason) {
-        const description = document.createElement("p");
-        description.textContent = reason;
-        item.append(description);
-    }
-
+function renderDeadlineProposal(proposal) {
+    const template = document.querySelector("#deadline-proposal-template");
+    const item = template.content.firstElementChild.cloneNode(true);
+    item.querySelector("a").href = projectTicketUrl(projectId, proposal.ticketId);
+    item.querySelector("[data-proposal-title]").textContent = proposal.ticketName;
+    renderDeadlineDate(item.querySelector("[data-proposal-previous-date]"), proposal.previousDeadline);
+    renderDeadlineDate(item.querySelector("[data-proposal-new-date]"), proposal.newDeadline);
     return item;
 }
 
@@ -191,14 +190,18 @@ async function showDeadlineProposals() {
     }
 }
 
+function projectTicketUrl(projectId, ticketId, fromFullList = false) {
+    const query = new URLSearchParams({ projectId, ticketId });
+    if (fromFullList) query.set("from", "list");
+    return `../developer-ticket/index.html?${query}`;
+}
+
 function renderProjectTicket({ id, name, description, assigneeName, statusText }, projectId, fromFullList) {
     const item = document.createElement("li");
     const card = document.createElement("a");
     card.className = "project-ticket";
 
-    const query = new URLSearchParams({ projectId, ticketId: id });
-    if (fromFullList) query.set("from", "list");
-    card.href = `../developer-ticket/index.html?${query}`;
+    card.href = projectTicketUrl(projectId, id, fromFullList);
 
     const heading = document.createElement("div");
     const title = document.createElement("h3");
