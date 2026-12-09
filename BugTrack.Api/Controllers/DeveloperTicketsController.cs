@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BugTrack.Api.Controllers;
 
-public sealed record LeadReviewRequest(bool Accepted, string? Reason);
+public sealed record LeadReviewRequest(bool Accepted, string Reason = "");
 public sealed record CreateDeadlineProposalRequest(DateTime? NewDeadline, string? Reason);
 
 [ApiController]
@@ -127,7 +127,7 @@ public sealed class DeveloperTicketsController(
             ReviewFixStatus.NotFound => NotFound(new { message = "Тикет или фикс не найден." }),
             ReviewFixStatus.Forbidden => Forbid(),
             ReviewFixStatus.InvalidInput =>
-                BadRequest(new { message = "При отклонении укажите причину." }),
+                BadRequest(new { message = "При отклонении укажите причину. Максимальная длина — 2000 символов." }),
             ReviewFixStatus.InvalidState =>
                 Conflict(new { message = "Тикет не ожидает проверки капитана." }),
             ReviewFixStatus.AlreadyReviewed =>
@@ -160,8 +160,8 @@ public sealed class DeveloperTicketsController(
                 Conflict(new { message = "Нельзя изменить дедлайн закрытого тикета." }),
             CreateDeadlineProposalStatus.NoAssignedTester =>
                 Conflict(new { message = "К проекту не привязан тестировщик." }),
-            CreateDeadlineProposalStatus.PendingAlreadyExists =>
-                Conflict(new { message = "По этому тикету уже есть активный запрос на перенос дедлайна." }),
+            CreateDeadlineProposalStatus.AttemptAlreadyUsed =>
+                Conflict(new { message = "Дедлайн этого тикета уже обжаловали. Повторное обжалование недоступно." }),
             _ => throw new InvalidOperationException()
         };
     }

@@ -1,0 +1,183 @@
+Date : 2026-12-10 00:01:32
+Directory : e:\bugtrack-front
+Total : 125 files,  13142 codes, 27 comments, 3000 blanks, all 16169 lines
+
+Languages
++------------+------------+------------+------------+------------+------------+
+| language   | files      | code       | comment    | blank      | total      |
++------------+------------+------------+------------+------------+------------+
+| C#         |         80 |      7,358 |         26 |      2,104 |      9,488 |
+| PostCSS    |         11 |      2,553 |          0 |        443 |      2,996 |
+| JavaScript |         13 |      1,981 |          0 |        362 |      2,343 |
+| HTML       |         15 |      1,125 |          0 |         79 |      1,204 |
+| MSBuild    |          1 |         73 |          0 |          5 |         78 |
+| JSON       |          3 |         47 |          0 |          3 |         50 |
+| HTTP       |          1 |          3 |          1 |          3 |          7 |
+| Markdown   |          1 |          2 |          0 |          1 |          3 |
++------------+------------+------------+------------+------------+------------+
+
+Directories
++----------------------------------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+| path                                                                                                     | files      | code       | comment    | blank      | total      |
++----------------------------------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+| .                                                                                                        |        125 |     13,142 |         27 |      3,000 |     16,169 |
+| . (Files)                                                                                                |          5 |        724 |          0 |        118 |        842 |
+| BugTrack.Api                                                                                             |         85 |      7,481 |         27 |      2,115 |      9,623 |
+| BugTrack.Api (Files)                                                                                     |          5 |        181 |          1 |         25 |        207 |
+| BugTrack.Api\Controllers                                                                                 |          8 |        710 |          0 |        130 |        840 |
+| BugTrack.Api\DTOs                                                                                        |          5 |         57 |          0 |         20 |         77 |
+| BugTrack.Api\DTOs\Projects                                                                               |          3 |         26 |          0 |          8 |         34 |
+| BugTrack.Api\DTOs\Teams                                                                                  |          1 |         14 |          0 |          5 |         19 |
+| BugTrack.Api\DTOs\Tickets                                                                                |          1 |         17 |          0 |          7 |         24 |
+| BugTrack.Api\Data                                                                                        |         19 |        484 |          0 |         87 |        571 |
+| BugTrack.Api\Data (Files)                                                                                |          3 |        170 |          0 |         33 |        203 |
+| BugTrack.Api\Data\Configurations                                                                         |         16 |        314 |          0 |         54 |        368 |
+| BugTrack.Api\Entities                                                                                    |         21 |        241 |          0 |        127 |        368 |
+| BugTrack.Api\Entities (Files)                                                                            |         16 |        199 |          0 |        121 |        320 |
+| BugTrack.Api\Entities\Enums                                                                              |          5 |         42 |          0 |          6 |         48 |
+| BugTrack.Api\Migrations                                                                                  |         11 |      4,092 |         26 |      1,365 |      5,483 |
+| BugTrack.Api\Properties                                                                                  |          1 |         23 |          0 |          1 |         24 |
+| BugTrack.Api\Services                                                                                    |         15 |      1,693 |          0 |        360 |      2,053 |
+| autoriztion                                                                                              |          3 |        262 |          0 |         42 |        304 |
+| create-team                                                                                              |          3 |        215 |          0 |         30 |        245 |
+| create-ticket                                                                                            |          4 |        669 |          0 |        105 |        774 |
+| developer-ticket                                                                                         |          3 |      1,246 |          0 |        181 |      1,427 |
+| join-team                                                                                                |          3 |        179 |          0 |         24 |        203 |
+| main-page-QA                                                                                             |          4 |        377 |          0 |         60 |        437 |
+| main-page-develop                                                                                        |          3 |        694 |          0 |        115 |        809 |
+| main-page-w-team                                                                                         |          3 |         75 |          0 |         11 |         86 |
+| project-w-r                                                                                              |          5 |        748 |          0 |        121 |        869 |
+| team-page                                                                                                |          4 |        472 |          0 |         78 |        550 |
++----------------------------------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+
+Files
++----------------------------------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+| filename                                                                                                 | language   | code       | comment    | blank      | total      |
++----------------------------------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+| e:\bugtrack-front\BugTrack.Api\BugTrack.Api.csproj                                                       | MSBuild    |         73 |          0 |          5 |         78 |
+| e:\bugtrack-front\BugTrack.Api\BugTrack.Api.http                                                         | HTTP       |          3 |          1 |          3 |          7 |
+| e:\bugtrack-front\BugTrack.Api\Controllers\AuthController.cs                                             | C#         |         40 |          0 |          8 |         48 |
+| e:\bugtrack-front\BugTrack.Api\Controllers\CurrentUserController.cs                                      | C#         |         22 |          0 |          5 |         27 |
+| e:\bugtrack-front\BugTrack.Api\Controllers\DeveloperTicketsController.cs                                 | C#         |        158 |          0 |         24 |        182 |
+| e:\bugtrack-front\BugTrack.Api\Controllers\NotificationsController.cs                                    | C#         |         31 |          0 |          5 |         36 |
+| e:\bugtrack-front\BugTrack.Api\Controllers\ProjectTicketsController.cs                                   | C#         |        106 |          0 |         19 |        125 |
+| e:\bugtrack-front\BugTrack.Api\Controllers\ProjectsController.cs                                         | C#         |        173 |          0 |         32 |        205 |
+| e:\bugtrack-front\BugTrack.Api\Controllers\TeamsController.cs                                            | C#         |         76 |          0 |         17 |         93 |
+| e:\bugtrack-front\BugTrack.Api\Controllers\WorkspaceController.cs                                        | C#         |        104 |          0 |         20 |        124 |
+| e:\bugtrack-front\BugTrack.Api\DTOs\Projects\DeadlineProposalsResponse.cs                                | C#         |          9 |          0 |          2 |         11 |
+| e:\bugtrack-front\BugTrack.Api\DTOs\Projects\ProjectDetailsResponse.cs                                   | C#         |         13 |          0 |          4 |         17 |
+| e:\bugtrack-front\BugTrack.Api\DTOs\Projects\ProjectListResponse.cs                                      | C#         |          4 |          0 |          2 |          6 |
+| e:\bugtrack-front\BugTrack.Api\DTOs\Teams\TeamOverviewResponse.cs                                        | C#         |         14 |          0 |          5 |         19 |
+| e:\bugtrack-front\BugTrack.Api\DTOs\Tickets\CreateTicketRequest.cs                                       | C#         |         17 |          0 |          7 |         24 |
+| e:\bugtrack-front\BugTrack.Api\Data\ApplicationDbContext.cs                                              | C#         |         28 |          0 |          7 |         35 |
+| e:\bugtrack-front\BugTrack.Api\Data\Configurations\AttachmentConfiguration.cs                            | C#         |         21 |          0 |          2 |         23 |
+| e:\bugtrack-front\BugTrack.Api\Data\Configurations\ChatConfiguration.cs                                  | C#         |         20 |          0 |          3 |         23 |
+| e:\bugtrack-front\BugTrack.Api\Data\Configurations\DeadlineChangeRequestConfiguration.cs                 | C#         |         24 |          0 |          5 |         29 |
+| e:\bugtrack-front\BugTrack.Api\Data\Configurations\DeveloperConfiguration.cs                             | C#         |         20 |          0 |          3 |         23 |
+| e:\bugtrack-front\BugTrack.Api\Data\Configurations\FixReviewConfiguration.cs                             | C#         |         21 |          0 |          5 |         26 |
+| e:\bugtrack-front\BugTrack.Api\Data\Configurations\FixSubmissionConfiguration.cs                         | C#         |         20 |          0 |          3 |         23 |
+| e:\bugtrack-front\BugTrack.Api\Data\Configurations\LeadReviewConfiguration.cs                            | C#         |         16 |          0 |          3 |         19 |
+| e:\bugtrack-front\BugTrack.Api\Data\Configurations\MessageConfiguration.cs                               | C#         |         19 |          0 |          3 |         22 |
+| e:\bugtrack-front\BugTrack.Api\Data\Configurations\NotificationConfiguration.cs                          | C#         |         20 |          0 |          4 |         24 |
+| e:\bugtrack-front\BugTrack.Api\Data\Configurations\ProjectConfiguration.cs                               | C#         |         15 |          0 |          2 |         17 |
+| e:\bugtrack-front\BugTrack.Api\Data\Configurations\QAConfiguration.cs                                    | C#         |         20 |          0 |          3 |         23 |
+| e:\bugtrack-front\BugTrack.Api\Data\Configurations\QAReviewConfiguration.cs                              | C#         |         16 |          0 |          2 |         18 |
+| e:\bugtrack-front\BugTrack.Api\Data\Configurations\ReservationConfiguration.cs                           | C#         |         18 |          0 |          3 |         21 |
+| e:\bugtrack-front\BugTrack.Api\Data\Configurations\TeamConfiguration.cs                                  | C#         |         25 |          0 |          5 |         30 |
+| e:\bugtrack-front\BugTrack.Api\Data\Configurations\TicketConfiguration.cs                                | C#         |         24 |          0 |          5 |         29 |
+| e:\bugtrack-front\BugTrack.Api\Data\Configurations\UserConfiguration.cs                                  | C#         |         15 |          0 |          3 |         18 |
+| e:\bugtrack-front\BugTrack.Api\Data\DevelopmentDataSeeder.cs                                             | C#         |        131 |          0 |         23 |        154 |
+| e:\bugtrack-front\BugTrack.Api\Data\TeamMembershipLocks.cs                                               | C#         |         11 |          0 |          3 |         14 |
+| e:\bugtrack-front\BugTrack.Api\Entities\Attachment.cs                                                    | C#         |         16 |          0 |         12 |         28 |
+| e:\bugtrack-front\BugTrack.Api\Entities\Chat.cs                                                          | C#         |          9 |          0 |          4 |         13 |
+| e:\bugtrack-front\BugTrack.Api\Entities\DeadlineChangeRequest.cs                                         | C#         |         19 |          0 |         14 |         33 |
+| e:\bugtrack-front\BugTrack.Api\Entities\Developer.cs                                                     | C#         |         11 |          0 |          5 |         16 |
+| e:\bugtrack-front\BugTrack.Api\Entities\Enums\NotificationType.cs                                        | C#         |         10 |          0 |          2 |         12 |
+| e:\bugtrack-front\BugTrack.Api\Entities\Enums\Priority.cs                                                | C#         |          9 |          0 |          1 |         10 |
+| e:\bugtrack-front\BugTrack.Api\Entities\Enums\RequestStatus.cs                                           | C#         |          7 |          0 |          1 |          8 |
+| e:\bugtrack-front\BugTrack.Api\Entities\Enums\ReviewDecision.cs                                          | C#         |          7 |          0 |          1 |          8 |
+| e:\bugtrack-front\BugTrack.Api\Entities\Enums\TicketStatus.cs                                            | C#         |          9 |          0 |          1 |         10 |
+| e:\bugtrack-front\BugTrack.Api\Entities\FixReview.cs                                                     | C#         |         12 |          0 |          8 |         20 |
+| e:\bugtrack-front\BugTrack.Api\Entities\FixSubmission.cs                                                 | C#         |         16 |          0 |         10 |         26 |
+| e:\bugtrack-front\BugTrack.Api\Entities\LeadReview.cs                                                    | C#         |          6 |          0 |          2 |          8 |
+| e:\bugtrack-front\BugTrack.Api\Entities\Message.cs                                                       | C#         |         13 |          0 |          8 |         21 |
+| e:\bugtrack-front\BugTrack.Api\Entities\Notification.cs                                                  | C#         |         14 |          0 |         10 |         24 |
+| e:\bugtrack-front\BugTrack.Api\Entities\Project.cs                                                       | C#         |         13 |          0 |          8 |         21 |
+| e:\bugtrack-front\BugTrack.Api\Entities\QA.cs                                                            | C#         |          8 |          0 |          2 |         10 |
+| e:\bugtrack-front\BugTrack.Api\Entities\QAReview.cs                                                      | C#         |          6 |          0 |          2 |          8 |
+| e:\bugtrack-front\BugTrack.Api\Entities\Reservation.cs                                                   | C#         |         13 |          0 |          9 |         22 |
+| e:\bugtrack-front\BugTrack.Api\Entities\Team.cs                                                          | C#         |         13 |          0 |          8 |         21 |
+| e:\bugtrack-front\BugTrack.Api\Entities\Ticket.cs                                                        | C#         |         22 |          0 |         15 |         37 |
+| e:\bugtrack-front\BugTrack.Api\Entities\User.cs                                                          | C#         |          8 |          0 |          4 |         12 |
+| e:\bugtrack-front\BugTrack.Api\Migrations\20261123074200_InitialCreate.Designer.cs                       | C#         |        568 |          2 |        210 |        780 |
+| e:\bugtrack-front\BugTrack.Api\Migrations\20261123074200_InitialCreate.cs                                | C#         |        514 |          3 |         74 |        591 |
+| e:\bugtrack-front\BugTrack.Api\Migrations\20261201123248_PersistChatAttachments.Designer.cs              | C#         |        570 |          2 |        211 |        783 |
+| e:\bugtrack-front\BugTrack.Api\Migrations\20261201123248_PersistChatAttachments.cs                       | C#         |         22 |          3 |          4 |         29 |
+| e:\bugtrack-front\BugTrack.Api\Migrations\20261203161442_NewFixedDbMigration.Designer.cs                 | C#         |        571 |          2 |        211 |        784 |
+| e:\bugtrack-front\BugTrack.Api\Migrations\20261203161442_NewFixedDbMigration.cs                          | C#         |         71 |          3 |         14 |         88 |
+| e:\bugtrack-front\BugTrack.Api\Migrations\20261204061411_UpdateProjectGitLinkAndReservations.Designer.cs | C#         |        572 |          2 |        211 |        785 |
+| e:\bugtrack-front\BugTrack.Api\Migrations\20261204061411_UpdateProjectGitLinkAndReservations.cs          | C#         |         30 |          3 |          4 |         37 |
+| e:\bugtrack-front\BugTrack.Api\Migrations\20261209154118_RequireFixReviewReason.Designer.cs              | C#         |        573 |          2 |        211 |        786 |
+| e:\bugtrack-front\BugTrack.Api\Migrations\20261209154118_RequireFixReviewReason.cs                       | C#         |         30 |          3 |          4 |         37 |
+| e:\bugtrack-front\BugTrack.Api\Migrations\ApplicationDbContextModelSnapshot.cs                           | C#         |        571 |          1 |        211 |        783 |
+| e:\bugtrack-front\BugTrack.Api\Program.cs                                                                | C#         |         81 |          0 |         15 |         96 |
+| e:\bugtrack-front\BugTrack.Api\Properties\launchSettings.json                                            | JSON       |         23 |          0 |          1 |         24 |
+| e:\bugtrack-front\BugTrack.Api\Services\DeadlineProposalService.cs                                       | C#         |        178 |          0 |         43 |        221 |
+| e:\bugtrack-front\BugTrack.Api\Services\DeveloperDashboardService.cs                                     | C#         |         43 |          0 |          9 |         52 |
+| e:\bugtrack-front\BugTrack.Api\Services\DeveloperTicketService.cs                                        | C#         |        103 |          0 |         21 |        124 |
+| e:\bugtrack-front\BugTrack.Api\Services\LoginService.cs                                                  | C#         |         33 |          0 |          6 |         39 |
+| e:\bugtrack-front\BugTrack.Api\Services\NotificationService.cs                                           | C#         |         89 |          0 |         17 |        106 |
+| e:\bugtrack-front\BugTrack.Api\Services\ProjectQueryService.cs                                           | C#         |        132 |          0 |         21 |        153 |
+| e:\bugtrack-front\BugTrack.Api\Services\ProjectReservationService.cs                                     | C#         |         34 |          0 |          9 |         43 |
+| e:\bugtrack-front\BugTrack.Api\Services\ProjectService.cs                                                | C#         |        130 |          0 |         33 |        163 |
+| e:\bugtrack-front\BugTrack.Api\Services\ProjectTicketService.cs                                          | C#         |        100 |          0 |         26 |        126 |
+| e:\bugtrack-front\BugTrack.Api\Services\TeamChatService.cs                                               | C#         |        145 |          0 |         29 |        174 |
+| e:\bugtrack-front\BugTrack.Api\Services\TeamMembershipService.cs                                         | C#         |        145 |          0 |         38 |        183 |
+| e:\bugtrack-front\BugTrack.Api\Services\TeamQueryService.cs                                              | C#         |         81 |          0 |         18 |         99 |
+| e:\bugtrack-front\BugTrack.Api\Services\TicketDetailsQuery.cs                                            | C#         |        158 |          0 |         16 |        174 |
+| e:\bugtrack-front\BugTrack.Api\Services\TicketFixService.cs                                              | C#         |        280 |          0 |         68 |        348 |
+| e:\bugtrack-front\BugTrack.Api\Services\UserProfileService.cs                                            | C#         |         42 |          0 |          6 |         48 |
+| e:\bugtrack-front\BugTrack.Api\appsettings.Development.json                                              | JSON       |         12 |          0 |          1 |         13 |
+| e:\bugtrack-front\BugTrack.Api\appsettings.json                                                          | JSON       |         12 |          0 |          1 |         13 |
+| e:\bugtrack-front\README.md                                                                              | Markdown   |          2 |          0 |          1 |          3 |
+| e:\bugtrack-front\account.html                                                                           | HTML       |         30 |          0 |          5 |         35 |
+| e:\bugtrack-front\autoriztion\autorization.css                                                           | PostCSS    |        182 |          0 |         31 |        213 |
+| e:\bugtrack-front\autoriztion\autorization.html                                                          | HTML       |         45 |          0 |          4 |         49 |
+| e:\bugtrack-front\autoriztion\autorization.js                                                            | JavaScript |         35 |          0 |          7 |         42 |
+| e:\bugtrack-front\create-team\index.html                                                                 | HTML       |         65 |          0 |          3 |         68 |
+| e:\bugtrack-front\create-team\script.js                                                                  | JavaScript |         63 |          0 |         16 |         79 |
+| e:\bugtrack-front\create-team\style.css                                                                  | PostCSS    |         87 |          0 |         11 |         98 |
+| e:\bugtrack-front\create-ticket\draft-files.js                                                           | JavaScript |         23 |          0 |          4 |         27 |
+| e:\bugtrack-front\create-ticket\index.html                                                               | HTML       |        115 |          0 |         11 |        126 |
+| e:\bugtrack-front\create-ticket\script.js                                                                | JavaScript |        270 |          0 |         46 |        316 |
+| e:\bugtrack-front\create-ticket\style.css                                                                | PostCSS    |        261 |          0 |         44 |        305 |
+| e:\bugtrack-front\developer-ticket\index.html                                                            | HTML       |        164 |          0 |         11 |        175 |
+| e:\bugtrack-front\developer-ticket\script.js                                                             | JavaScript |        535 |          0 |         65 |        600 |
+| e:\bugtrack-front\developer-ticket\style.css                                                             | PostCSS    |        547 |          0 |        105 |        652 |
+| e:\bugtrack-front\join-team\index.html                                                                   | HTML       |         55 |          0 |          2 |         57 |
+| e:\bugtrack-front\join-team\script.js                                                                    | JavaScript |         46 |          0 |          9 |         55 |
+| e:\bugtrack-front\join-team\style.css                                                                    | PostCSS    |         78 |          0 |         13 |         91 |
+| e:\bugtrack-front\main-page-QA\index.html                                                                | HTML       |         72 |          0 |          5 |         77 |
+| e:\bugtrack-front\main-page-QA\projects.html                                                             | HTML       |         50 |          0 |          3 |         53 |
+| e:\bugtrack-front\main-page-QA\script.js                                                                 | JavaScript |         92 |          0 |         18 |        110 |
+| e:\bugtrack-front\main-page-QA\style.css                                                                 | PostCSS    |        163 |          0 |         34 |        197 |
+| e:\bugtrack-front\main-page-develop\index.html                                                           | HTML       |        139 |          0 |          1 |        140 |
+| e:\bugtrack-front\main-page-develop\script.js                                                            | JavaScript |        222 |          0 |         59 |        281 |
+| e:\bugtrack-front\main-page-develop\style.css                                                            | PostCSS    |        333 |          0 |         55 |        388 |
+| e:\bugtrack-front\main-page-w-team\index.html                                                            | HTML       |         37 |          0 |          2 |         39 |
+| e:\bugtrack-front\main-page-w-team\script.js                                                             | JavaScript |          0 |          0 |          1 |          1 |
+| e:\bugtrack-front\main-page-w-team\style.css                                                             | PostCSS    |         38 |          0 |          8 |         46 |
+| e:\bugtrack-front\main-style.css                                                                         | PostCSS    |        376 |          0 |         53 |        429 |
+| e:\bugtrack-front\main_script.js                                                                         | JavaScript |        269 |          0 |         55 |        324 |
+| e:\bugtrack-front\notifications.html                                                                     | HTML       |         47 |          0 |          4 |         51 |
+| e:\bugtrack-front\project-w-r\demo-tickets.js                                                            | JavaScript |         12 |          0 |          3 |         15 |
+| e:\bugtrack-front\project-w-r\index.html                                                                 | HTML       |        128 |          0 |         14 |        142 |
+| e:\bugtrack-front\project-w-r\script.js                                                                  | JavaScript |        238 |          0 |         42 |        280 |
+| e:\bugtrack-front\project-w-r\style.css                                                                  | PostCSS    |        322 |          0 |         59 |        381 |
+| e:\bugtrack-front\project-w-r\tickets.html                                                               | HTML       |         48 |          0 |          3 |         51 |
+| e:\bugtrack-front\team-page\index.html                                                                   | HTML       |         84 |          0 |          8 |         92 |
+| e:\bugtrack-front\team-page\script.js                                                                    | JavaScript |        176 |          0 |         37 |        213 |
+| e:\bugtrack-front\team-page\style.css                                                                    | PostCSS    |        166 |          0 |         30 |        196 |
+| e:\bugtrack-front\team-page\tickets.html                                                                 | HTML       |         46 |          0 |          3 |         49 |
+| Total                                                                                                    |            |     13,142 |         27 |      3,000 |     16,169 |
++----------------------------------------------------------------------------------------------------------+------------+------------+------------+------------+------------+

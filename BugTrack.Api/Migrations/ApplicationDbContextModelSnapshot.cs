@@ -154,6 +154,7 @@ namespace BugTrack.Api.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("Reason")
+                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<DateTime?>("ReviewedAt")

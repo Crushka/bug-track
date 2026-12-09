@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Проект — BugTrack</title>
     <link rel="stylesheet" href="../main-style.css">
-    <link rel="stylesheet" href="style.css?v=qa-tickets-2">
+    <link rel="stylesheet" href="style.css?v=deadline-proposal-cards">
 </head>
 <body class="app-page project-page">
     <header class="app-header">
@@ -118,14 +118,24 @@
         <div class="project-dialog-heading">
             <h2 id="deadline-proposals-title">Предложения к дедлайну</h2>
             <form method="dialog">
-                <button class="project-dialog-close" type="submit" autofocus>Закрыть</button>
+                <button class="project-dialog-close" type="submit" aria-label="Закрыть" autofocus>×</button>
             </form>
         </div>
         <p id="deadline-proposals-status" class="project-status" role="status"></p>
         <ul id="deadline-proposals-list"></ul>
     </dialog>
 
+    <template id="deadline-proposal-template">
+        <li>
+            <a class="deadline-proposal-card">
+                <h3 data-proposal-title></h3>
+                <p class="deadline-proposal-old-date">Дедлайн к <time data-proposal-previous-date></time></p>
+                <p class="deadline-proposal-new-date">Новый дедлайн к <time data-proposal-new-date></time></p>
+            </a>
+        </li>
+    </template>
+
     <script src="../main_script.js"></script>
-    <script src="script.js?v=qa-tickets-2"></script>
+    <script src="script.js?v=deadline-proposal-cards"></script>
 </body>
 </html>
