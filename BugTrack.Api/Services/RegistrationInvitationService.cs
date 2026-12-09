@@ -5,6 +5,9 @@ using BugTrack.Api.Entities;
 using BugTrack.Api.Entities.Enums;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using System.Data;
+using Microsoft.AspNetCore.Identity;
+using Npgsql;
 
 namespace BugTrack.Api.Services;
 
@@ -15,6 +18,15 @@ public enum RegistrationInvitationValidationResult
     NoLongerValid
 }
 
+public enum RegistrationResult
+{
+    Registered,
+    InvitationNotFound,
+    InvitationNoLongerValid,
+    InvalidInput,
+    LoginTaken
+}
+
 public interface IRegistrationInvitationService
 {
     Task<string> IssueAsync(
@@ -22,11 +34,19 @@ public interface IRegistrationInvitationService
 
     Task<RegistrationInvitationValidationResult> ValidateAsync(
         string? token, CancellationToken cancellationToken);
+    
+    Task<RegistrationResult> RegisterAsync(
+        string? token,
+        string? name,
+        string? login,
+        string? password,
+        CancellationToken cancellationToken);
 }
 
 public sealed class RegistrationInvitationService(
     ApplicationDbContext db,
-    TimeProvider timeProvider) : IRegistrationInvitationService
+    TimeProvider timeProvider,
+    IPasswordHasher<User> passwordHasher) : IRegistrationInvitationService
 {
     public async Task<string> IssueAsync(
         Guid adminId, RegistrationRole role, CancellationToken cancellationToken)
@@ -66,6 +86,100 @@ public async Task<RegistrationInvitationValidationResult> ValidateAsync(
         return invitation.IsValid(timeProvider.GetUtcNow().UtcDateTime)
             ? RegistrationInvitationValidationResult.Valid
             : RegistrationInvitationValidationResult.NoLongerValid;
+    }
+
+    public async Task<RegistrationResult> RegisterAsync(
+        string? token,
+        string? name,
+        string? login,
+        string? password,
+        CancellationToken cancellationToken)
+    {
+        if (token is null || !HasValidTokenFormat(token))
+            return RegistrationResult.InvitationNotFound;
+
+        var tokenHash = HashToken(token);
+
+        await using var transaction = await db.Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted, cancellationToken);
+
+        var invitations = await db.RegistrationInvitations
+            .FromSql($"""
+                SELECT * FROM "RegistrationInvitations"
+                WHERE "TokenHash" = {tokenHash}
+                FOR UPDATE
+                """)
+            .AsTracking()
+            .ToListAsync(cancellationToken);
+
+        var invitation = invitations.SingleOrDefault();
+
+        if (invitation is null)
+            return RegistrationResult.InvitationNotFound;
+
+        if (!invitation.IsValid(timeProvider.GetUtcNow().UtcDateTime))
+            return RegistrationResult.InvitationNoLongerValid;
+
+        var trimmedName = name?.Trim();
+        var trimmedLogin = login?.Trim();
+
+        if (string.IsNullOrWhiteSpace(trimmedName)
+            || string.IsNullOrWhiteSpace(trimmedLogin)
+            || string.IsNullOrWhiteSpace(password)
+            || password.Length < 8)
+        {
+            return RegistrationResult.InvalidInput;
+        }
+
+        var loginTaken = await db.Users.AnyAsync(
+            user => user.Login == trimmedLogin, cancellationToken);
+
+        if (loginTaken)
+            return RegistrationResult.LoginTaken;
+
+        User user = invitation.Role switch
+        {
+            RegistrationRole.Developer => new Developer
+            {
+                Name = trimmedName,
+                Login = trimmedLogin,
+                PasswordHash = ""
+            },
+            RegistrationRole.QA => new QA
+            {
+                Name = trimmedName,
+                Login = trimmedLogin,
+                PasswordHash = ""
+            },
+            _ => throw new InvalidOperationException("Неизвестный тип аккаунта в приглашении.")
+        };
+
+        user.PasswordHash = passwordHasher.HashPassword(user, password);
+
+        var usedAt = timeProvider.GetUtcNow().UtcDateTime;
+
+        if (!invitation.IsValid(usedAt))
+            return RegistrationResult.InvitationNoLongerValid;
+
+        db.Users.Add(user);
+        invitation.MarkUsed(user, usedAt);
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException error) when (error.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: "IX_Users_Login"
+        })
+        {
+            return RegistrationResult.LoginTaken;
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return RegistrationResult.Registered;
     }
 
     private static bool HasValidTokenFormat(string token) =>

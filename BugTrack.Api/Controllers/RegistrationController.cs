@@ -40,4 +40,32 @@ public sealed class RegistrationController(
             _ => throw new InvalidOperationException("Неизвестный результат проверки приглашения.")
         };
     }
+
+    [HttpPost]
+    [Consumes("application/json")]
+    [RequestSizeLimit(16 * 1024)]
+    public async Task<IActionResult> Register(
+        [FromBody] RegisterByInvitationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await invitations.RegisterAsync(
+            request.Token,
+            request.Name,
+            request.Login,
+            request.Password,
+            cancellationToken);
+
+        return result switch
+        {
+            RegistrationResult.Registered => NoContent(),
+            RegistrationResult.InvitationNotFound => NotFound(),
+            RegistrationResult.InvitationNoLongerValid =>
+                StatusCode(StatusCodes.Status410Gone),
+            RegistrationResult.InvalidInput =>
+                BadRequest(new { message = "Введите имя, логин и пароль длиной от 8 символов." }),
+            RegistrationResult.LoginTaken =>
+                Conflict(new { message = "Этот логин уже занят. Выберите другой." }),
+            _ => throw new InvalidOperationException("Неизвестный результат регистрации.")
+        };
+    }
 }

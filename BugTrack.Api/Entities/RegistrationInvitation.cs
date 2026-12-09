@@ -45,4 +45,14 @@ public sealed class RegistrationInvitation
         UsedAt is null
         && RegisteredUserId is null
         && atUtc < ExpiresAt;
+    
+    public void MarkUsed(User registeredUser, DateTime atUtc)
+    {
+        if (!IsValid(atUtc))
+            throw new InvalidOperationException("Приглашение больше не действует.");
+
+        RegisteredUser = registeredUser;
+        RegisteredUserId = registeredUser.Id;
+        UsedAt = atUtc;
+    }
 }
