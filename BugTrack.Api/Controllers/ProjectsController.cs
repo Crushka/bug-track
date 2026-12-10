@@ -197,7 +197,7 @@ public sealed class ProjectsController(
             DecideDeadlineProposalStatus.AlreadyDecided =>
                 Conflict(new { message = "Решение по этому запросу уже принято." }),
             DecideDeadlineProposalStatus.InvalidDeadline =>
-                BadRequest(new { message = "Укажите корректный новый дедлайн не в прошлом." }),
+                BadRequest(new { message = "Укажите новый дедлайн не раньше прежнего дедлайна тикета." }),
             _ => throw new InvalidOperationException()
         };
     }

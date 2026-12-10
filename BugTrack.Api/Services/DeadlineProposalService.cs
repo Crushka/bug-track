@@ -127,11 +127,7 @@ public sealed class DeadlineProposalService(ApplicationDbContext db)
             if (customDeadline is not DateTime raw)
                 return DecideDeadlineProposalStatus.InvalidDeadline;
 
-            var utc = NormalizeToUtc(raw);
-            if (DateOnly.FromDateTime(utc) < DateOnly.FromDateTime(DateTime.UtcNow))
-                return DecideDeadlineProposalStatus.InvalidDeadline;
-
-            normalizedCustom = utc;
+            normalizedCustom = NormalizeToUtc(raw);
         }
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -155,6 +151,10 @@ public sealed class DeadlineProposalService(ApplicationDbContext db)
 
         if (proposal.Status != RequestStatus.Pending)
             return DecideDeadlineProposalStatus.AlreadyDecided;
+
+        if (normalizedCustom is DateTime replacement
+            && DateOnly.FromDateTime(replacement) < DateOnly.FromDateTime(proposal.PreviousDeadline))
+            return DecideDeadlineProposalStatus.InvalidDeadline;
 
         proposal.DecidedAt = DateTime.UtcNow;
 
