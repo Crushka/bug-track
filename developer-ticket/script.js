@@ -538,6 +538,7 @@ async function openTicketDeadlineProposal() {
     const proposedDate = document.querySelector("#ticket-proposal-new-date");
     previousDate.dateTime = previousDeadline.slice(0, 10);
     previousDate.textContent = ticketDeadlineFormat.format(new Date(previousDeadline));
+    deadlineCustomDate.min = previousDate.dateTime;
     proposedDate.dateTime = newDeadline.slice(0, 10);
     proposedDate.textContent = ticketDeadlineFormat.format(new Date(newDeadline));
     document.querySelector("#ticket-deadline-proposal-reason-text").textContent = reason ?? "";
@@ -552,7 +553,6 @@ async function submitTicketDeadlineDecision(action) {
 
     const body = { action };
     if (action === "custom") {
-        deadlineCustomDate.min = new Date().toISOString().slice(0, 10);
         if (!deadlineCustomForm.reportValidity()) return;
         body.newDeadline = `${deadlineCustomDate.value}T00:00:00Z`;
     }
@@ -818,7 +818,6 @@ deadlineDecisionActions.querySelectorAll("button[value]").forEach(button => {
 showDeadlineCustom.addEventListener("click", () => {
     deadlineCustomForm.hidden = false;
     showDeadlineCustom.setAttribute("aria-expanded", "true");
-    deadlineCustomDate.min = new Date().toISOString().slice(0, 10);
     deadlineCustomDate.focus();
     try {
         deadlineCustomDate.showPicker?.();
