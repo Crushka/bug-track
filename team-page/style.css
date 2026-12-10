@@ -1,0 +1,266 @@
+body.app-page.team-page {
+    display: block;
+    overflow: auto;
+}
+
+.team-page .app-header #user-box {
+    gap: 10px;
+}
+
+.team-page #user-info > :last-child {
+    color: var(--color-muted);
+    font-size: 10px;
+}
+
+.team-page #notifications-mount {
+    margin-left: 10px;
+}
+
+.team-page #notification-btn {
+    position: relative;
+}
+
+.team-layout {
+    width: 1440px;
+    margin-inline: auto;
+    padding-block: 93px 54px;
+    padding-inline: 32px;
+}
+
+.team-page-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.team-back {
+    display: flex;
+    height: 48px;
+    align-items: center;
+    gap: 12px;
+    padding-inline: 12px 20px;
+    border: 2px solid var(--color-primary);
+    border-radius: 24px;
+    font-size: 14px;
+    line-height: 24px;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.team-back {
+    width: 188px;
+    background-color: var(--color-white);
+    color: var(--color-primary);
+}
+
+.team-back:hover {
+    background-color: var(--color-primary-soft);
+}
+
+.team-captain {
+    margin-top: 23px;
+}
+
+.team-captain-heading {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.team-invite:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-inline: auto 140px;
+    font-size: 24px;
+    line-height: 25px;
+}
+
+.team-section-title {
+    display: flex;
+    min-height: 40px;
+    align-items: center;
+    color: var(--color-muted);
+    font-size: 24px;
+    font-weight: 400;
+    line-height: 25px;
+}
+
+.team-members {
+    margin-top: 27px;
+}
+
+.team-members::before {
+    content: "";
+    display: block;
+    width: 1319px;
+    height: 1px;
+    margin: 0 0 11px -10px;
+    background-color: var(--color-border);
+}
+
+#team-members-list {
+    display: grid;
+    gap: 42px;
+    margin-top: 27px;
+}
+
+.team-member-profile {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-left: 19px;
+}
+
+.team-member-name {
+    color: var(--color-text);
+    font-size: 24px;
+    font-weight: 400;
+    line-height: 25px;
+}
+
+.team-ticket-row {
+    display: flex;
+    align-items: center;
+    gap: 44px;
+    margin: 15px 0 0 19px;
+}
+
+.team-ticket-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 328px);
+    gap: 13px;
+    padding: 0;
+    list-style: none;
+}
+
+.team-ticket {
+    text-decoration: none;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 14px;
+    border: 2px solid var(--color-border);
+    border-radius: 8px;
+    background-color: var(--color-white);
+    overflow-wrap: anywhere;
+}
+
+.team-ticket:hover,
+.team-ticket:focus-visible {
+    border-color: var(--color-primary);
+}
+
+.team-ticket-title {
+    color: var(--color-text);
+    font-size: 20px;
+    line-height: 24px;
+}
+
+.team-ticket-owner,
+.team-ticket-description {
+    color: var(--color-muted);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.team-ticket-row .ticket-more {
+    margin-bottom: 8px;
+}
+
+.team-actions {
+    display: flex;
+    justify-content: center;
+    margin-top: 44px;
+}
+
+.team-leave {
+    width: 328px;
+    height: 48px;
+    border: 2px solid var(--color-border);
+    border-radius: 4px;
+    background-color: var(--color-white);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 14px;
+    text-transform: uppercase;
+}
+
+.team-transfer {
+    min-height: 36px;
+    padding: 8px 14px;
+    border: 2px solid var(--color-primary);
+    border-radius: 4px;
+    background: var(--color-white);
+    color: var(--color-primary);
+    font: inherit;
+    font-size: 14px;
+    line-height: 16px;
+    text-transform: uppercase;
+}
+
+.team-member-profile .team-transfer {
+    min-width: 206px;
+}
+
+.team-transfer:enabled,
+.team-leave:enabled {
+    cursor: pointer;
+}
+
+.team-action-dialog {
+    width: min(460px, calc(100% - 32px));
+    margin: auto;
+    padding: 24px;
+    border: 4px solid var(--color-border);
+    border-radius: 20px;
+    color: var(--color-text);
+    box-shadow: 4px 4px 13px rgb(0 0 0 / 25%);
+}
+
+.team-action-dialog::backdrop {
+    background: rgb(30 41 59 / 45%);
+}
+
+.team-action-dialog h2 {
+    font-size: 24px;
+    font-weight: 400;
+}
+
+.team-action-dialog p:not(:empty) {
+    margin-top: 12px;
+    overflow-wrap: anywhere;
+}
+
+.team-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.team-dialog-actions .team-transfer {
+    min-height: 48px;
+}
+
+.team-action-submit {
+    background: var(--color-primary);
+    color: var(--color-white);
+}
+
+.team-all-tickets {
+    margin-top: 23px;
+}
+
+.team-all-tickets .team-ticket-grid {
+    margin-top: 24px;
+}
+
+#member-tickets-empty {
+    margin-top: 16px;
+    color: var(--color-muted);
+}

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Администрирование - BugTrack</title>
+    <link rel="stylesheet" href="/main-style.css">
+    <link rel="stylesheet" href="/admin/style.css">
+    <script defer src="/main_script.js"></script>
+    <script defer src="/admin/script.js"></script>
+</head>
+<body class="app-page admin-page">
+    <header class="app-header">
+        <div id="user-box">
+            <div id="account-mount"></div>
+            <div id="user-info" aria-live="polite">
+                <p id="user-name">Загрузка профиля…</p>
+                <p id="user-role"></p>
+            </div>
+        </div>
+        <div id="logo">
+            <span>BugTrack</span>
+            <img src="/assets/bugtrack.svg" width="46" height="46" alt="">
+        </div>
+    </header>
+
+    <main class="admin-layout">
+        <p id="admin-status" role="status">Загружаем данные…</p>
+        <div id="admin-content"></div>
+    </main>
+
+    <dialog id="admin-dialog" class="admin-dialog" aria-labelledby="dialog-title">
+        <h2 id="dialog-title"></h2>
+        <div id="dialog-body"></div>
+        <p id="dialog-status" class="admin-dialog-status" role="status"></p>
+        <div id="dialog-actions" class="admin-dialog-actions"></div>
+    </dialog>
+</body>
+</html>

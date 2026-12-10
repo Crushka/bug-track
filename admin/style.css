@@ -1,0 +1,344 @@
+body.app-page.admin-page {
+    display: block;
+    overflow: auto;
+    color: var(--color-text);
+}
+
+.admin-page button {
+    font: inherit;
+    cursor: pointer;
+}
+
+.admin-page button:disabled {
+    cursor: default;
+    opacity: .6;
+}
+
+.admin-page :is(a, button, input):focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 3px;
+}
+
+.admin-layout {
+    max-width: 1440px;
+    margin-inline: auto;
+    padding: 100px clamp(20px, 2.3vw, 32px) 48px;
+}
+
+#admin-status:not(:empty) {
+    margin-bottom: 16px;
+    color: var(--color-muted);
+}
+
+.admin-greeting {
+    margin: 22px 0 64px clamp(0px, 11vw, 156px);
+}
+
+.admin-greeting h1 {
+    max-width: 376px;
+    font-size: 36px;
+    font-weight: 400;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.admin-greeting p {
+    margin-top: 8px;
+    color: var(--color-muted);
+}
+
+.admin-columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr .83fr;
+}
+
+.admin-column {
+    min-width: 0;
+    padding: 8px clamp(16px, 3.2vw, 46px) 32px;
+}
+
+.admin-column:first-child {
+    padding-left: 22px;
+}
+
+.admin-column:last-child {
+    padding-right: 10px;
+}
+
+.admin-column + .admin-column {
+    border-left: 1px solid var(--color-border);
+}
+
+.admin-column h2 {
+    margin-bottom: 22px;
+    font-size: 23px;
+    font-weight: 400;
+    text-align: center;
+}
+
+.admin-list-title {
+    margin: 24px 0 38px;
+    font-size: clamp(29px, 3vw, 36px);
+    font-weight: 400;
+}
+
+.admin-grid {
+    display: grid;
+    gap: 10px;
+    padding: 0;
+    list-style: none;
+}
+
+.admin-grid--full {
+    max-width: 1217px;
+    margin-inline: auto;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 305px), 1fr));
+}
+
+.admin-card {
+    position: relative;
+    min-width: 0;
+    border: 2px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-white);
+}
+
+.admin-card:focus-within,
+.admin-card:hover {
+    border-color: var(--color-primary);
+}
+
+.admin-card-open {
+    display: grid;
+    gap: 4px;
+    width: 100%;
+    height: 100%;
+    padding: 7px 42px 7px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--color-text);
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.admin-card-name {
+    font-size: 16px;
+}
+
+.admin-card-meta {
+    color: var(--color-muted);
+    font-size: 12px;
+}
+
+.admin-card--project .admin-card-open {
+    gap: 10px;
+    min-height: 116px;
+    align-content: start;
+    padding: 14px;
+}
+
+.admin-card--project .admin-card-name {
+    font-size: 20px;
+}
+
+.admin-card--project .admin-card-meta {
+    font-size: 14px;
+}
+
+.admin-remove {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    display: grid;
+    width: 34px;
+    height: 34px;
+    place-items: center;
+    border: 0;
+    background: transparent;
+    color: var(--color-error);
+}
+
+.admin-remove span {
+    display: grid;
+    width: 20px;
+    height: 20px;
+    place-items: center;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    line-height: 1;
+}
+
+.admin-column-footer {
+    display: flex;
+    justify-content: center;
+    margin-top: 16px;
+}
+
+.admin-grid-action {
+    display: grid;
+    min-height: 60px;
+    place-items: center;
+}
+
+.admin-page .ticket-more {
+    width: auto;
+    justify-content: center;
+}
+
+.admin-back {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0 18px;
+    border: 2px solid var(--color-primary);
+    border-radius: 24px;
+    color: var(--color-primary);
+    text-decoration: none;
+}
+
+.admin-dialog {
+    position: fixed;
+    inset: 0;
+    width: min(581px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 24px clamp(16px, 4vw, 32px);
+    border: 4px solid var(--color-border);
+    border-radius: 24px;
+    background: var(--color-white);
+    color: var(--color-text);
+    font: inherit;
+    text-align: center;
+    overflow: auto;
+}
+
+.admin-dialog::backdrop {
+    background: rgb(0 0 0 / 65%);
+}
+
+.admin-dialog[data-size="small"] {
+    width: min(449px, calc(100% - 32px));
+}
+
+.admin-dialog h2 {
+    margin-bottom: 18px;
+    font-size: 32px;
+    font-weight: 400;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+}
+
+.admin-dialog[data-size="small"] h2 {
+    color: var(--color-muted);
+    font-size: 21px;
+}
+
+.admin-dialog-name {
+    font-size: 24px;
+    overflow-wrap: anywhere;
+}
+
+.admin-dialog-label {
+    margin: 18px 0 8px;
+    color: var(--color-muted);
+    font-size: 19px;
+}
+
+.admin-dialog-note,
+.admin-empty {
+    color: var(--color-muted);
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.admin-dialog-note {
+    margin-top: 12px;
+}
+
+.admin-dialog-status:not(:empty) {
+    margin-top: 12px;
+    color: var(--color-neutral);
+    overflow-wrap: anywhere;
+}
+
+.admin-dialog-status[data-error] {
+    color: var(--color-error);
+}
+
+.admin-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px 20px;
+    margin-top: 22px;
+}
+
+.admin-modal-button {
+    min-height: 48px;
+    padding: 0 20px;
+    border: 2px solid var(--color-primary);
+    border-radius: 5px;
+    background: var(--color-white);
+    color: var(--color-primary);
+}
+
+.admin-modal-button--create,
+.admin-modal-button--danger {
+    min-width: min(100%, 190px);
+    border-color: transparent;
+    color: var(--color-white);
+}
+
+.admin-modal-button--create {
+    background: var(--color-success);
+}
+
+.admin-modal-button--danger {
+    background: var(--color-error);
+}
+
+.admin-value {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.admin-value input {
+    width: min(100%, 325px);
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid var(--color-primary);
+    border-radius: 4px;
+    color: var(--color-primary);
+    font: inherit;
+    text-overflow: ellipsis;
+}
+
+.admin-copy {
+    padding: 6px 9px;
+    border: 1px solid var(--color-primary);
+    border-radius: 4px;
+    background: var(--color-white);
+    color: var(--color-primary);
+}
+
+@media (max-width: 1000px) {
+    .admin-columns {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-columns .admin-column {
+        padding: 24px 0;
+        border-left: 0;
+    }
+
+    .admin-column + .admin-column {
+        border-top: 1px solid var(--color-border);
+    }
+
+    .admin-greeting {
+        margin: 12px 0 24px;
+    }
+}
