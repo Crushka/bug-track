@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using System.Text;
 using BugTrack.Api.Data;
 using BugTrack.Api.Entities;
@@ -123,8 +124,11 @@ public async Task<RegistrationInvitationValidationResult> ValidateAsync(
         var trimmedName = name?.Trim();
         var trimmedLogin = login?.Trim();
 
-        if (string.IsNullOrWhiteSpace(trimmedName)
-            || string.IsNullOrWhiteSpace(trimmedLogin)
+        if (trimmedName is null
+            || trimmedName.Length < 2
+            || !Regex.IsMatch(trimmedName, @"\A\p{L}+(?:[ '’-]\p{L}+)*\z")
+            || trimmedLogin is null
+            || !Regex.IsMatch(trimmedLogin, @"\A[A-Za-z0-9][A-Za-z0-9._-]+\z")
             || string.IsNullOrWhiteSpace(password)
             || password.Length < 8)
         {

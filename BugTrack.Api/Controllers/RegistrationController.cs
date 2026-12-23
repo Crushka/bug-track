@@ -61,8 +61,12 @@ public sealed class RegistrationController(
             RegistrationResult.InvitationNotFound => NotFound(),
             RegistrationResult.InvitationNoLongerValid =>
                 StatusCode(StatusCodes.Status410Gone),
-            RegistrationResult.InvalidInput =>
-                BadRequest(new { message = "Введите имя, логин и пароль длиной от 8 символов." }),
+            RegistrationResult.InvalidInput => BadRequest(new
+            {
+                message = "Проверьте имя и логин. В каждом должно быть минимум 2 символа. " +
+                        "Используйте буквы в имени и латинские буквы или цифры в логине. " +
+                        "Пароль должен содержать минимум 8 символов."
+            }),
             RegistrationResult.LoginTaken =>
                 Conflict(new { message = "Этот логин уже занят. Выберите другой." }),
             _ => throw new InvalidOperationException("Неизвестный результат регистрации.")
