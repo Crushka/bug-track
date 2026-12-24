@@ -251,6 +251,7 @@ ticketForm.addEventListener("input", event => {
     if (event.target !== filesInput) void saveTicketDraft();
 });
 
+
 ticketForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (ticketSubmitButton.disabled) return;

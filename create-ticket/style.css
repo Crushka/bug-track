@@ -157,7 +157,7 @@ body.app-page.create-ticket-page {
 }
 
 #ticket-priority {
-    width: 120px;
+    width: min(100%, 224px);
 }
 
 .ticket-field--deadline {
