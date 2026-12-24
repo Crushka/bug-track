@@ -1,0 +1,10 @@
+.git
+.build
+.vs
+.idea
+**/bin
+**/obj
+**/.env
+**/.env.*
+**/appsettings.Local.json
+**/appsettings.*.Local.json

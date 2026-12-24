@@ -57,8 +57,15 @@
         const login = values.get("login").trim();
         const password = values.get("password");
 
-        if (!name || !login) {
-            status.textContent = "Введите имя и логин.";
+        if (name.length < 2 || !/^\p{L}+(?:[ '’-]\p{L}+)*$/u.test(name)) {
+            status.textContent = "Имя должно содержать минимум 2 символа. Части имени можно разделять пробелом, дефисом или апострофом.";
+            form.elements.name.focus();
+            return;
+        }
+
+        if (!/^[A-Za-z0-9][A-Za-z0-9._-]+$/.test(login)) {
+            status.textContent = "В логине нужно минимум 2 символа. Латинские буквы или цифры. Допустимы также точка, дефис и подчёркивание.";
+            form.elements.login.focus();
             return;
         }
 
