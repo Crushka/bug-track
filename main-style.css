@@ -422,6 +422,7 @@ body.app-page {
 .team-ticket-owner,
 .project-ticket h3,
 .project-ticket-owner,
+.qa-project-card h3,
 .project-ticket-status {
     overflow: hidden;
     white-space: nowrap;
@@ -430,9 +431,11 @@ body.app-page {
 
 .ticket-desc,
 .team-ticket-description,
-.project-ticket-description {
+.project-ticket-description,
+.qa-project-link > p {
     display: -webkit-box;
     -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
     overflow-wrap: anywhere;
